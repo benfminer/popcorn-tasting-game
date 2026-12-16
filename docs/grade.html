@@ -136,7 +136,7 @@
 
     function toolsHtml() {
       return '<div class="tools"><h3>Tools</h3>' +
-        '<button class="btn" id="seed"' + (state.busy ? ' disabled' : '') + '>Add 12 test players</button>' +
+        '<button class="btn" id="addTest"' + (state.busy ? ' disabled' : '') + '>Add 12 test players</button>' +
         (state.confirmReset
           ? '<div class="confirm">This deletes every player and grade. Type CLEAR to confirm.' +
             '<input id="clearWord" autocomplete="off"><button class="btn danger" id="resetGo">Delete everything</button>' +
@@ -201,7 +201,7 @@
       var t = e.target.closest('button');
       if (!t) return;
       if (t.id === 'refresh') { t.textContent = 'Loading...'; return load(); }
-      if (t.id === 'seed') return tool('seed', 'Added 12 test players');
+      if (t.id === 'addTest') return tool('seed', 'Added 12 test players');
       if (t.id === 'reset') { state.confirmReset = true; render(); document.getElementById('clearWord').focus(); return; }
       if (t.id === 'resetCancel') { state.confirmReset = false; return render(); }
       if (t.id === 'resetGo') {
