@@ -5,14 +5,13 @@ Players taste 11 popcorn flavors, type their guesses on their phones, a judge gr
 ## How it fits together
 - `docs/`: the website (goes on GitHub Pages). No secrets in here.
   - `index.html`: player page (name, then a guess for each station)
-  - `grade.html`: judge's page (needs the grader passcode)
+  - `grade.html`: judge's page (no passcode: it's a casual one-night game)
   - `scoreboard.html`: public scoreboard, good on a projector
 - `apps-script/`: the Google Apps Script connector that saves everything to the Google Sheet.
   Pushed with `clasp push`, then `clasp deploy -i <deployment id>` to keep the same address.
   **Keep this folder out of the public repo** (its test data hints at the answers).
 - The Google Sheet holds everything private:
   - **Answer Key** tab: the real flavors (edit any time)
-  - **Settings** tab: the grader passcode (change any time)
   - **Responses** and **Grades** tabs: filled in by the site
 
 ## Game day
