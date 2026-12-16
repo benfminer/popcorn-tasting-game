@@ -7,20 +7,6 @@
   <title>Grading - Popcorn Tasting Game</title>
   <link rel="stylesheet" href="css/styles.css">
   <style>
-    /* ---- Passcode gate ---- */
-    .gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
-    .gate-card {
-      width: 100%; max-width: 380px; text-align: center;
-      background: var(--paper); color: var(--ink); border-radius: 20px; padding: 28px 24px;
-      box-shadow: 0 8px 0 rgba(0,0,0,.25);
-    }
-    .gate-card .bucket { width: 110px; margin: 0 auto 6px; }
-    .gate-card .bucket svg { width: 100%; display: block; }
-    .gate-card h1 { margin: 4px 0 4px; font-size: 26px; font-weight: 900; }
-    .gate-card p { margin: 0 0 18px; color: var(--muted); }
-    .gate-card form { display: grid; gap: 12px; }
-    .gate-err { color: var(--red-dark); font-weight: 600; min-height: 1.2em; }
-
     /* ---- Grading layout ---- */
     .count { font-size: 13px; color: #ffe6e3; }
     .grade { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 76px); }
@@ -101,9 +87,8 @@
   <script src="js/popcorn.js"></script>
   <script>
     var P = window.Popcorn, esc = P.esc;
-    var PASS_KEY = 'popcorn-grader-pass';
     var LABELS = { 2: 'Correct +2', 1: 'Close +1', 0: 'Wrong 0' };
-    var state = { pass: localStorage.getItem(PASS_KEY) || '', data: null, selected: null, confirmReset: false, busy: false };
+    var state = { data: null, selected: null, confirmReset: false, busy: false };
 
     function toast(msg) {
       var t = document.getElementById('toast');
@@ -116,21 +101,8 @@
       return { total: total, graded: graded };
     }
 
-    // ---------- Passcode ----------
-
-    function showGate(msg) {
-      document.body.className = 'theater-bg';
-      document.getElementById('root').innerHTML =
-        '<div class="gate"><div class="gate-card"><div class="bucket">' + P.bucketSvg() + '</div>' +
-        '<h1>Judge\'s table</h1><p>Enter the grader passcode.</p>' +
-        '<form id="gateForm"><input class="text-in" id="pass" type="password" autocomplete="current-password" placeholder="Passcode">' +
-        '<button class="big-btn" type="submit">Start grading</button>' +
-        '<div class="gate-err">' + esc(msg || '') + '</div></form></div></div>';
-      document.getElementById('pass').focus();
-    }
-
-    function load(first) {
-      return API.post({ action: 'data', pass: state.pass })
+    function load() {
+      return API.post({ action: 'data' })
         .then(function (d) {
           state.data = d;
           var keys = d.players.map(function (p) { return p.key; });
@@ -138,13 +110,9 @@
           render();
         })
         .catch(function (e) {
-          if (/too many/i.test(e.message)) {
-            showGate(e.message);
-          } else if (/passcode/i.test(e.message)) {
-            localStorage.removeItem(PASS_KEY); state.pass = '';
-            showGate(first ? '' : 'That passcode didn\'t work.');
-          } else if (first && !state.data) {
-            showGate('Could not reach the game: ' + e.message);
+          if (!state.data) {
+            document.getElementById('root').innerHTML = '<div class="empty"><h2>Can\'t reach the game</h2><p>' + esc(e.message) +
+              '. Check your internet, then <button class="btn" id="refresh">try again</button></p></div>';
           } else {
             toast('Could not load: ' + e.message);
           }
@@ -174,7 +142,7 @@
             '<input id="clearWord" autocomplete="off"><button class="btn danger" id="resetGo">Delete everything</button>' +
             '<button class="btn" id="resetCancel">Cancel</button></div>'
           : '<button class="btn danger" id="reset">Clear all players...</button>') +
-        '<button class="btn" id="logout">Lock this page</button></div>';
+        '</div>';
     }
 
     function emptyHtml() {
@@ -222,20 +190,9 @@
 
     // ---------- Events ----------
 
-    document.addEventListener('submit', function (e) {
-      if (e.target.id !== 'gateForm') return;
-      e.preventDefault();
-      var v = document.getElementById('pass').value.trim();
-      if (!v) return;
-      state.pass = v;
-      localStorage.setItem(PASS_KEY, v);
-      e.target.querySelector('button').textContent = 'Checking...';
-      load(false);
-    });
-
     function tool(action, okMsg) {
       state.busy = true; render();
-      API.post({ action: action, pass: state.pass })
+      API.post({ action: action })
         .then(function () { toast(okMsg); state.busy = false; state.confirmReset = false; return load(); })
         .catch(function (e) { state.busy = false; render(); toast('Did not work: ' + e.message); });
     }
@@ -244,7 +201,6 @@
       var t = e.target.closest('button');
       if (!t) return;
       if (t.id === 'refresh') { t.textContent = 'Loading...'; return load(); }
-      if (t.id === 'logout') { localStorage.removeItem(PASS_KEY); state.pass = ''; return showGate(); }
       if (t.id === 'seed') return tool('seed', 'Added 12 test players');
       if (t.id === 'reset') { state.confirmReset = true; render(); document.getElementById('clearWord').focus(); return; }
       if (t.id === 'resetCancel') { state.confirmReset = false; return render(); }
@@ -266,7 +222,7 @@
         if (next === 2) P.burstFrom(t, 7, .55);
         if (next === 1) P.burstFrom(t, 3, .45);
         render();
-        API.post({ action: 'grade', pass: state.pass, key: p.key, name: p.name, stationId: sid, points: next })
+        API.post({ action: 'grade', key: p.key, name: p.name, stationId: sid, points: next })
           .catch(function (err) {
             if (before === undefined) delete p.grades[sid]; else p.grades[sid] = before;
             render();
@@ -275,12 +231,8 @@
       }
     });
 
-    if (state.pass) {
-      document.getElementById('root').innerHTML = '<div class="empty">Loading...</div>';
-      load(true);
-    } else {
-      showGate();
-    }
+    document.getElementById('root').innerHTML = '<div class="empty">Loading...</div>';
+    load();
   </script>
 </body>
 </html>
