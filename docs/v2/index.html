@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="robots" content="noindex">
+  <title>Popcorn Tasting Game</title>
+  <meta name="theme-color" content="#1f0610">
+  <link rel="stylesheet" href="v2.css">
+  <style>
+    .shell { max-width: 480px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top)) 16px 40px; position: relative; }
+    .top { text-align: center; margin-bottom: 18px; }
+    .top .marquee { padding: 12px 22px 14px; }
+    .top .sign { font-size: 30px; }
+    .screen { animation: rise .6s var(--ease-out) both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+
+    /* ---------- Ticket ---------- */
+    .ticket {
+      position: relative; display: grid; grid-template-columns: 1fr 78px;
+      color: var(--ticket-ink); filter: drop-shadow(0 14px 24px rgba(0,0,0,.55));
+      transform: rotate(-1.2deg);
+    }
+    .ticket .main, .ticket .stub { background: var(--ticket); -webkit-mask-composite: source-in; mask-composite: intersect; }
+    .ticket .main {
+      -webkit-mask: radial-gradient(circle at 0 50%, #0000 12px, #000 12.5px), radial-gradient(circle at 100% 0, #0000 10px, #000 10.5px), radial-gradient(circle at 100% 100%, #0000 10px, #000 10.5px);
+      mask: radial-gradient(circle at 0 50%, #0000 12px, #000 12.5px), radial-gradient(circle at 100% 0, #0000 10px, #000 10.5px), radial-gradient(circle at 100% 100%, #0000 10px, #000 10.5px);
+      -webkit-mask-composite: source-in; mask-composite: intersect;
+    }
+    .ticket .stub {
+      -webkit-mask: radial-gradient(circle at 100% 50%, #0000 12px, #000 12.5px), radial-gradient(circle at 0 0, #0000 10px, #000 10.5px), radial-gradient(circle at 0 100%, #0000 10px, #000 10.5px);
+      mask: radial-gradient(circle at 100% 50%, #0000 12px, #000 12.5px), radial-gradient(circle at 0 0, #0000 10px, #000 10.5px), radial-gradient(circle at 0 100%, #0000 10px, #000 10.5px);
+      -webkit-mask-composite: source-in; mask-composite: intersect;
+    }
+    .ticket .main { padding: 16px 18px 18px 22px; border-radius: 10px 0 0 10px; position: relative; }
+    .done-wrap .ticket .main { -webkit-mask: none; mask: none; }
+    .ticket .main::after {
+      content: ""; position: absolute; inset: 7px 4px 7px 9px; border: 1.5px solid var(--ticket-line); border-radius: 6px; pointer-events: none;
+    }
+    .ticket .stub {
+      border-radius: 0 10px 10px 0; display: flex; align-items: center; justify-content: center;
+      border-left: 3px dotted var(--ticket-line); position: relative;
+    }
+    .ticket .stub span {
+      writing-mode: vertical-rl; transform: rotate(180deg);
+      font: 400 20px var(--display); letter-spacing: .12em; color: var(--crimson);
+    }
+    .ticket .stub small { position: absolute; bottom: 10px; font: 700 10px var(--sans); letter-spacing: .1em; color: #8a6a4a; }
+    .ticket .kicker { font: 700 11px var(--sans); letter-spacing: .3em; text-transform: uppercase; color: #8a6a4a; }
+    .ticket .title { font: 900 26px/1.05 var(--serif); margin: 2px 0 12px; color: var(--crimson); }
+    .ticket label { display: block; font: 700 12px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #8a6a4a; }
+    .ticket input {
+      width: 100%; border: 0; border-bottom: 2.5px solid var(--ticket-ink); background: transparent;
+      font: italic 900 30px/1.2 var(--serif); color: var(--ticket-ink); padding: 4px 0 2px; border-radius: 0;
+    }
+    .ticket input::placeholder { color: #b59a74; font-weight: 700; }
+    .ticket input:focus { outline: none; border-bottom-color: var(--crimson); }
+    .ticket .fine { margin-top: 10px; font-size: 12px; color: #8a6a4a; }
+
+    /* Tearing the stub off */
+    .ticket.tear .stub { animation: tearOff .9s cubic-bezier(.5,0,.8,.6) forwards; }
+    .ticket.tear .main { animation: slideAway .7s .45s var(--ease-out) forwards; }
+    @keyframes tearOff {
+      20% { transform: translate(6px, -4px) rotate(5deg); }
+      100% { transform: translate(60px, 120vh) rotate(70deg); }
+    }
+    @keyframes slideAway { to { transform: translateY(-40px) scale(.96); opacity: 0; } }
+
+    /* ---------- Character stage ---------- */
+    .stage {
+      position: relative; margin: 26px 0 18px; padding: 18px 16px 16px; border-radius: 22px;
+      background: radial-gradient(70% 55% at 50% 72%, rgba(255,226,138,.24), transparent 70%), rgba(0,0,0,.28);
+      border: 1px solid rgba(247,198,75,.18); overflow: hidden;
+    }
+    .stage::before { /* spotlight beam */
+      content: ""; position: absolute; left: 50%; top: -20px; width: 240px; height: 260px; transform: translateX(-50%);
+      background: linear-gradient(180deg, rgba(255,241,194,.35), rgba(255,241,194,0));
+      clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%); pointer-events: none;
+    }
+    .stage h3 { position: relative; margin: 0; text-align: center; font: 400 15px var(--display); color: var(--gold-hi); letter-spacing: .06em; }
+    .stage .persona { position: relative; text-align: center; font: italic 900 22px var(--serif); color: var(--text); margin-top: 2px; }
+    .star {
+      position: relative; display: block; width: 150px; height: 160px; margin: 6px auto 0; border: 0; background: none; padding: 0; cursor: pointer;
+    }
+    .star .avatar { width: 100%; height: 100%; display: block; filter: drop-shadow(0 10px 8px rgba(0,0,0,.5)); }
+    .floorlight { width: 170px; height: 18px; margin: -10px auto 12px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,226,138,.45), transparent); }
+    .pickers { position: relative; display: grid; gap: 8px; }
+    .picker {
+      display: grid; grid-template-columns: 52px 1fr 52px; align-items: center;
+      background: rgba(0,0,0,.3); border-radius: 14px; border: 1px solid rgba(255,255,255,.07);
+    }
+    .picker button {
+      height: 52px; border: 0; background: none; color: var(--gold); font: 700 34px/1 var(--sans); cursor: pointer; border-radius: 14px; padding-bottom: 4px;
+    }
+    .picker button:active { background: rgba(247,198,75,.15); }
+    .picker .val { text-align: center; line-height: 1.15; }
+    .picker .val small { display: block; font: 700 10px var(--sans); letter-spacing: .2em; text-transform: uppercase; color: var(--text-dim); }
+    .picker .val b { font: 700 17px var(--sans); }
+    .shuffle { position: relative; display: block; margin: 12px auto 0; }
+    .go { width: 100%; }
+
+    /* ---------- The reel ---------- */
+    .who {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+    }
+    .who .avatar { width: 46px; height: 49px; flex: none; }
+    .who .nm { flex: 1; min-width: 0; font: italic 900 20px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .who .nm small { display: block; font: 700 11px var(--sans); font-style: normal; letter-spacing: .16em; text-transform: uppercase; color: var(--text-dim); }
+    .linkish { background: none; border: 0; color: var(--gold); font: 700 14px var(--sans); text-decoration: underline; cursor: pointer; padding: 8px 4px; }
+
+    .reel {
+      display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+      gap: 14px; margin: 0 -16px; padding: 4px 16px 8px; scrollbar-width: none; align-items: flex-start;
+    }
+    .reel::-webkit-scrollbar { display: none; }
+    .frame {
+      flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always;
+      position: relative; padding: 12px 34px; border-radius: 6px;
+      background: #0b0205;
+    }
+    /* Sprocket holes down both sides */
+    .frame::before, .frame::after {
+      content: ""; position: absolute; top: 8px; bottom: 8px; width: 14px;
+      background: repeating-linear-gradient(180deg, transparent 0 7px, #3b2a22 7px 19px, transparent 19px 26px);
+      -webkit-mask: radial-gradient(transparent 0, #000 0);
+    }
+    .frame::before { left: 10px; } .frame::after { right: 10px; }
+    .frame .pic {
+      position: relative; border-radius: 10px; padding: 18px 18px 20px; min-height: 340px;
+      background:
+        radial-gradient(90% 70% at 50% 0, rgba(247,198,75,.22), transparent 70%),
+        linear-gradient(180deg, #3a0a17, #1f0610);
+      border: 1px solid rgba(247,198,75,.22); overflow: hidden;
+    }
+    .frame.filled .pic { border-color: rgba(247,198,75,.7); box-shadow: inset 0 0 40px rgba(247,198,75,.12); }
+    .genre { font: 700 11px var(--sans); letter-spacing: .32em; text-transform: uppercase; color: var(--text-dim); }
+    .num {
+      font: 400 110px/0.9 var(--inline); color: var(--gold-hi); margin: 6px 0 2px;
+      text-shadow: 0 0 24px rgba(247,198,75,.5), 0 4px 0 #6b4300;
+    }
+    .frame h2 { margin: 0 0 16px; font: italic 900 26px var(--serif); }
+    .guess {
+      width: 100%; border: 2px solid rgba(247,198,75,.35); background: rgba(0,0,0,.35); color: var(--text);
+      border-radius: 14px; padding: 16px; font: 700 20px var(--sans);
+    }
+    .guess::placeholder { color: rgba(251,236,215,.4); font-weight: 500; }
+    .guess:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 4px rgba(247,198,75,.18); }
+    .frame .nav { display: flex; justify-content: space-between; margin-top: 16px; gap: 10px; }
+    .frame .nav .gold-btn { min-height: 50px; padding: 0 22px; font-size: 15px; }
+    .frame .nav .ghost-btn { min-height: 50px; }
+    .seal { position: absolute; right: 14px; top: 14px; width: 46px; height: 46px; transform: scale(0) rotate(-40deg); transition: transform .45s var(--spring); }
+    .frame.filled .seal { transform: scale(1) rotate(0); }
+
+    /* Final frame: hold to pop */
+    .finale .pic { text-align: center; display: flex; flex-direction: column; align-items: center; }
+    .finale h2 { font-size: 30px; margin: 8px 0 4px; }
+    .finale .lede { color: var(--text-dim); margin: 0 0 8px; font-size: 15px; }
+    .blanks { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 6px 0 4px; }
+    .blanks button {
+      width: 38px; height: 38px; border-radius: 10px; border: 1.5px dashed rgba(247,198,75,.6);
+      background: none; color: var(--gold-hi); font: 400 16px var(--display); cursor: pointer;
+    }
+    .hold {
+      --p: 0; position: relative; width: 170px; height: 170px; margin: 18px auto 8px; border: 0; border-radius: 50%;
+      cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+      background:
+        radial-gradient(closest-side, #2a0710 82%, transparent 83%),
+        conic-gradient(var(--gold-hi) calc(var(--p) * 360deg), rgba(247,198,75,.18) 0);
+      box-shadow: 0 0 calc(10px + var(--p) * 50px) rgba(247,198,75, calc(.2 + var(--p) * .6));
+    }
+    .hold svg { width: 92px; height: 92px; transform: rotate(calc(var(--p) * 14deg)) scale(calc(1 + var(--p) * .25)); }
+    .hold.holding svg { animation: jitter .09s linear infinite; }
+    @keyframes jitter { 25% { translate: 1px -1px; } 50% { translate: -1px 1px; } 75% { translate: 1px 1px; } }
+    .hold.popped svg { animation: none; transform: scale(1.5); transition: transform .3s var(--spring); }
+    .hold-label { font: 400 15px var(--display); color: var(--gold-hi); letter-spacing: .06em; }
+    .hold-label small { display: block; font: 500 13px var(--sans); color: var(--text-dim); letter-spacing: 0; margin-top: 4px; }
+    .err { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(229,72,77,.15); border: 1px solid rgba(229,72,77,.5); font-size: 14px; }
+
+    /* Filmstrip progress */
+    .strip {
+      position: sticky; bottom: 0; margin: 14px -16px 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+      background: linear-gradient(180deg, rgba(18,3,10,0), rgba(18,3,10,.95) 30%);
+    }
+    .strip .count { font: 700 12px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .strip .count b { color: var(--gold-hi); }
+    .cells { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 3px; background: #0b0205; padding: 5px; border-radius: 6px; }
+    .cells button {
+      height: 34px; border: 0; border-radius: 3px; cursor: pointer; padding: 0;
+      background: #2a1a16; color: #8a6a5a; font: 400 12px var(--display);
+      transition: background .25s, color .25s, transform .2s;
+    }
+    .cells button.done { background: var(--gold); color: #3a1405; }
+    .cells button.here { outline: 2px solid var(--gold-hi); outline-offset: 1px; transform: translateY(-2px); }
+    .cells button.end { background: var(--crimson); color: #fff; }
+
+    /* ---------- Admitted ---------- */
+    .done-wrap { text-align: center; }
+    .done-wrap .ticket { grid-template-columns: 1fr; margin-top: 10px; }
+    .done-wrap .ticket .main { border-radius: 10px; padding: 26px 20px 24px; text-align: center; }
+    .done-wrap .avatar.me { width: 140px; height: 150px; display: block; margin: 4px auto 0; }
+    .done-wrap .title { font-size: 28px; margin-bottom: 4px; }
+    .stamp {
+      position: absolute; right: 8px; top: 22px; z-index: 3; padding: 6px 12px; border: 4px solid var(--crimson); border-radius: 8px;
+      font: 400 26px var(--display); color: var(--crimson); letter-spacing: .06em; transform: rotate(-16deg); opacity: .88;
+      mix-blend-mode: multiply;
+      animation: stamp .5s .5s cubic-bezier(.5,0,.6,1.4) both;
+    }
+    @keyframes stamp { from { transform: rotate(-16deg) scale(3.2); opacity: 0; } }
+    .done-wrap .ctas { display: grid; gap: 10px; margin-top: 26px; justify-items: center; }
+
+    .msg { text-align: center; padding: 50px 10px; color: var(--text-dim); }
+    .msg h2 { font: italic 900 28px var(--serif); color: var(--text); }
+
+    @media (max-height: 700px) {
+      .num { font-size: 80px; }
+      .frame .pic { min-height: 290px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .screen, .stamp { animation: none; }
+      .reel { scroll-behavior: auto; }
+      .hold.holding svg { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="top"><div class="marquee" id="sign"><span class="small">Tonight only</span><span class="sign">Now Tasting</span></div></div>
+    <main id="app"><div class="msg">Warming up the projector...</div></main>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/popcorn.js"></script>
+  <script src="../js/avatar.js"></script>
+  <script src="v2.js"></script>
+  <script>
+    var P = window.Popcorn, esc = P.esc, S = V2.Sound;
+    var DRAFT_KEY = 'popcorn-draft-v2';
+    var stations = [];
+    var draft = loadDraft();
+    if (!Avatar.parse(draft.avatar)) draft.avatar = Avatar.random();
+    var sending = false, lastError = '';
+
+    var PROMPTS = [
+      'What flavor do you taste?', 'Hmm, what is that?', 'Name that flavor', 'Your best guess',
+      'What does this remind you of?', 'Trust your taste buds', 'Take a bite, then guess',
+      'Sweet, savory, or something else?', 'Any idea what this is?', 'One more crunch. What is it?',
+      'Saved the best for last?'
+    ];
+
+    function newId() {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    }
+    function loadDraft() {
+      try { var d = JSON.parse(localStorage.getItem(DRAFT_KEY)); if (d && d.id) return d; } catch (e) {}
+      return { id: newId(), name: '', answers: {}, step: 'name', avatar: Avatar.random(), frame: 0 };
+    }
+    function saveDraft() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch (e) {} }
+    function filled(id) { return (draft.answers[id] || '').trim() !== ''; }
+    function filledCount() { return stations.filter(function (s) { return filled(s.id); }).length; }
+    function $(id) { return document.getElementById(id); }
+
+    function render() {
+      var app = $('app');
+      if (draft.step === 'name') app.innerHTML = nameHtml();
+      else if (draft.step === 'taste') app.innerHTML = reelHtml();
+      else app.innerHTML = doneHtml();
+      if (draft.step === 'name') { renderStar(false); }
+      if (draft.step === 'taste') afterReel();
+      if (draft.step === 'done') afterDone();
+    }
+
+    // ---------- 1. Ticket + character ----------
+
+    var PICKS = [
+      { key: 'f', label: 'Personality', names: Avatar.FACES },
+      { key: 'h', label: 'Hat', names: Avatar.HATS },
+      { key: 'x', label: 'Extra', names: Avatar.EXTRAS }
+    ];
+
+    function nameHtml() {
+      var serial = ('000' + (Math.abs(hash(draft.id)) % 10000)).slice(-4);
+      return '<div class="screen"><form id="nameForm" autocomplete="off">' +
+        '<div class="ticket" id="ticket"><div class="main">' +
+          '<div class="kicker">The Popcorn Palace presents</div>' +
+          '<div class="title">The Great Popcorn Tasting</div>' +
+          '<label for="name">Name on the ticket</label>' +
+          '<input id="name" maxlength="60" autocomplete="name" placeholder="Your name" value="' + esc(draft.name) + '">' +
+          '<div class="fine">This is how you\'ll show up on the big screen.</div>' +
+        '</div><div class="stub"><span>Admit one</span><small>No. ' + serial + '</small></div></div>' +
+
+        '<div class="stage"><h3>Cast your star</h3><div class="persona" id="persona"></div>' +
+          '<button type="button" class="star" id="star" aria-label="Surprise me: random character"></button>' +
+          '<div class="floorlight"></div>' +
+          '<div class="pickers">' + PICKS.map(function (p, i) {
+            return '<div class="picker"><button type="button" data-pick="' + i + '" data-dir="-1" aria-label="Previous ' + p.label + '">&lsaquo;</button>' +
+              '<div class="val"><small>' + p.label + '</small><b id="pv' + i + '"></b></div>' +
+              '<button type="button" data-pick="' + i + '" data-dir="1" aria-label="Next ' + p.label + '">&rsaquo;</button></div>';
+          }).join('') + '</div>' +
+          '<button type="button" class="ghost-btn shuffle" id="shuffle">Surprise me</button>' +
+        '</div>' +
+        '<button class="gold-btn go" type="submit">Tear ticket &amp; enter</button>' +
+        '</form></div>';
+    }
+    function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
+
+    function renderStar(bounce) {
+      var a = Avatar.parse(draft.avatar);
+      var star = $('star');
+      if (!star) return;
+      star.innerHTML = Avatar.svg(draft.avatar, 'alive');
+      $('persona').textContent = Avatar.FACES[a.f];
+      PICKS.forEach(function (p, i) { $('pv' + i).textContent = p.names[a[p.key]]; });
+      if (bounce) { V2.hop(star); P.burstFrom(star, 4, .5); S.pop(); }
+    }
+
+    // ---------- 2. The reel ----------
+
+    function reelHtml() {
+      var n = stations.length;
+      var frames = stations.map(function (s, i) {
+        var prompt = i === n - 1 ? PROMPTS[PROMPTS.length - 1] : PROMPTS[i % (PROMPTS.length - 1)];
+        return '<section class="frame' + (filled(s.id) ? ' filled' : '') + '" data-i="' + i + '"><div class="pic">' +
+          '<svg class="seal" viewBox="0 0 40 40" aria-hidden="true"><use href="#kernel"/></svg>' +
+          '<div class="genre">' + esc(s.category) + '</div>' +
+          '<div class="num">' + esc(s.number) + '</div>' +
+          '<h2>' + esc(s.title) + '</h2>' +
+          '<label class="sr" for="in-' + s.id + '">' + esc(s.title) + '</label>' +
+          '<input class="guess" id="in-' + s.id + '" data-id="' + s.id + '" maxlength="120" autocomplete="off" enterkeyhint="next" ' +
+          'placeholder="' + esc(prompt) + '" value="' + esc(draft.answers[s.id] || '') + '">' +
+          '<div class="nav">' + (i ? '<button class="ghost-btn" data-go="' + (i - 1) + '">&lsaquo; Back</button>' : '<span></span>') +
+          '<button class="gold-btn" data-go="' + (i + 1) + '">' + (i === n - 1 ? 'Finish' : 'Next') + ' &rsaquo;</button></div>' +
+          '</div></section>';
+      }).join('');
+      frames += '<section class="frame finale" data-i="' + n + '"><div class="pic">' + finaleInner() + '</div></section>';
+
+      return '<div class="screen">' +
+        '<div class="who">' + Avatar.svg(draft.avatar, 'alive') +
+          '<div class="nm"><small>Now tasting</small>' + esc(draft.name) + '</div>' +
+          '<button class="linkish" id="editName">Change</button></div>' +
+        '<div class="reel" id="reel">' + frames + '</div>' +
+        '<div class="strip"><div class="count"><span><b id="cnt"></b> of ' + n + ' guessed</span><span>Swipe for more</span></div>' +
+          '<div class="cells" style="--n:' + (n + 1) + '" id="cells"></div></div>' +
+        '</div>';
+    }
+
+    function finaleInner() {
+      var blanks = stations.filter(function (s) { return !filled(s.id); });
+      var n = stations.length;
+      return '<div class="genre">The final reel</div>' +
+        '<h2>Ready for your close-up?</h2>' +
+        (blanks.length
+          ? '<p class="lede">' + blanks.length + ' left blank. Tap a number to fill it in, or send it anyway.</p>' +
+            '<div class="blanks">' + blanks.map(function (s) {
+              return '<button data-go="' + stations.indexOf(s) + '" aria-label="Go to ' + esc(s.title) + '">' + esc(s.number) + '</button>';
+            }).join('') + '</div>'
+          : '<p class="lede">All ' + n + ' guessed. Nice palate.</p>') +
+        '<button class="hold" id="hold" aria-label="Press and hold to send your guesses"><svg viewBox="0 0 40 40"><use href="#seed"/></svg></button>' +
+        '<div class="hold-label" id="holdLabel">' + (sending ? 'Sending...' : 'Press &amp; hold to pop') +
+          '<small>Your guesses go to the judge</small></div>' +
+        (lastError ? '<div class="err">' + esc(lastError) + '</div>' : '');
+    }
+
+    function currentFrame() {
+      var r = $('reel'), best = 0, d = Infinity;
+      if (!r) return 0;
+      for (var i = 0; i < r.children.length; i++) {
+        var x = Math.abs(r.children[i].offsetLeft - 16 - r.scrollLeft);
+        if (x < d) { d = x; best = i; }
+      }
+      return best;
+    }
+    function goTo(i, focus) {
+      var r = $('reel'), n = stations.length;
+      i = Math.max(0, Math.min(n, i));
+      var f = r.children[i];
+      r.scrollTo({ left: f.offsetLeft - 16, behavior: V2.REDUCED ? 'auto' : 'smooth' });
+      draft.frame = i; saveDraft();
+      if (focus && i < n) { var inp = f.querySelector('input'); inp.focus({ preventScroll: true }); }
+      else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      if (i === n) refreshFinale();
+      updateStrip(i);
+    }
+    function updateStrip(here) {
+      var n = stations.length;
+      $('cnt').textContent = filledCount();
+      $('cells').innerHTML = stations.map(function (s, i) {
+        return '<button data-go="' + i + '" class="' + (filled(s.id) ? 'done' : '') + (i === here ? ' here' : '') + '" aria-label="' + esc(s.title) + '">' + esc(s.number) + '</button>';
+      }).join('') + '<button data-go="' + n + '" class="end' + (here === n ? ' here' : '') + '" aria-label="Send">&#9733;</button>';
+    }
+    function refreshFinale() {
+      var fin = document.querySelector('.finale .pic');
+      if (fin) { fin.innerHTML = finaleInner(); wireHold(); }
+    }
+
+    function afterReel() {
+      var r = $('reel');
+      var start = Math.min(draft.frame || 0, stations.length);
+      r.style.scrollBehavior = 'auto';
+      r.scrollLeft = r.children[start].offsetLeft - 16;
+      r.style.scrollBehavior = '';
+      updateStrip(start);
+      var t;
+      r.addEventListener('scroll', function () {
+        clearTimeout(t);
+        t = setTimeout(function () {
+          var i = currentFrame();
+          if (i !== draft.frame) { draft.frame = i; saveDraft(); }
+          updateStrip(i);
+          if (i === stations.length) refreshFinale();
+        }, 90);
+      });
+      wireHold();
+    }
+
+    function wireHold() {
+      var h = $('hold');
+      if (!h) return;
+      h.disabled = sending;
+      V2.holdButton(h, 1400, function () {
+        h.classList.add('popped');
+        h.querySelector('use').setAttribute('href', '#kernel');
+        P.burstFrom(h, 22, 1.2); S.pop(); setTimeout(S.pop, 80); setTimeout(S.pop, 170);
+        setTimeout(submit, 450);
+      }, function () { V2.toast('Keep holding until it pops!'); });
+    }
+
+    // ---------- 3. Admitted ----------
+
+    function doneHtml() {
+      return '<div class="screen done-wrap"><div class="ticket"><div class="main">' +
+        '<div class="stamp">Admitted</div>' +
+        '<div class="kicker">Guesses received</div>' +
+        Avatar.svg(draft.avatar, 'me alive') +
+        '<div class="title">Thanks, ' + esc(draft.name) + '!</div>' +
+        '<div class="fine">The judge is grading now. Keep an eye on the big screen for the awards.</div>' +
+        '</div></div>' +
+        '<div class="ctas"><a class="gold-btn" href="scoreboard.html">Watch the awards</a>' +
+        '<button class="linkish" id="another">New player on this phone</button></div></div>';
+    }
+    function afterDone() {
+      setTimeout(function () {
+        var me = document.querySelector('.done-wrap .me');
+        if (me) P.burstFrom(me, 26, 1.3);
+      }, 700);
+    }
+
+    // ---------- Actions ----------
+
+    function submit() {
+      if (sending) return;
+      sending = true; lastError = ''; refreshFinale();
+      API.post({ action: 'submit', id: draft.id, name: draft.name, avatar: draft.avatar, answers: draft.answers })
+        .then(function () {
+          sending = false; draft.step = 'done'; saveDraft();
+          window.scrollTo(0, 0); render();
+        })
+        .catch(function (e) {
+          sending = false;
+          lastError = 'That didn\'t send (' + e.message + '). Your guesses are saved on this phone. Hold to try again.';
+          refreshFinale();
+        });
+    }
+
+    document.addEventListener('submit', function (e) {
+      if (e.target.id !== 'nameForm') return;
+      e.preventDefault();
+      var name = $('name').value.replace(/\s+/g, ' ').trim();
+      if (!name) { V2.toast('Write your name on the ticket first'); $('name').focus(); return; }
+      draft.name = name; draft.step = 'taste'; draft.frame = draft.frame || 0; saveDraft();
+      var t = $('ticket');
+      if (V2.REDUCED) return render();
+      t.classList.add('tear'); S.pop();
+      setTimeout(function () { window.scrollTo(0, 0); render(); }, 1000);
+    });
+
+    document.addEventListener('input', function (e) {
+      if (e.target.id === 'name') { draft.name = e.target.value; saveDraft(); return; }
+      var id = e.target.dataset && e.target.dataset.id;
+      if (!id) return;
+      var was = filled(id);
+      draft.answers[id] = e.target.value; saveDraft();
+      var now = filled(id);
+      if (was !== now) {
+        var fr = e.target.closest('.frame');
+        fr.classList.toggle('filled', now);
+        if (now) { P.burstFrom(fr.querySelector('.seal'), 5, .5); S.pop(); }
+        updateStrip(+fr.dataset.i);
+      }
+    });
+
+    // Enter jumps to the next frame and keeps the keyboard up.
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || !e.target.dataset || !e.target.dataset.id) return;
+      e.preventDefault();
+      var i = +e.target.closest('.frame').dataset.i;
+      goTo(i + 1, true);
+    });
+
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest('button');
+      if (!t) return;
+      if (t.dataset.pick != null) {
+        var p = PICKS[+t.dataset.pick], a = Avatar.parse(draft.avatar), len = p.names.length;
+        a[p.key] = (a[p.key] + +t.dataset.dir + len) % len;
+        draft.avatar = Avatar.code(a); saveDraft(); renderStar(true); return;
+      }
+      if (t.id === 'shuffle' || t.id === 'star') { draft.avatar = Avatar.random(); saveDraft(); renderStar(true); return; }
+      if (t.dataset.go != null) { goTo(+t.dataset.go, +t.dataset.go < stations.length && t.closest('.nav')); return; }
+      if (t.id === 'editName') { draft.step = 'name'; saveDraft(); render(); window.scrollTo(0, 0); return; }
+      if (t.id === 'another') {
+        draft = { id: newId(), name: '', answers: {}, step: 'name', avatar: Avatar.random(), frame: 0 };
+        saveDraft(); render(); window.scrollTo(0, 0);
+      }
+    });
+
+    // ---------- Start ----------
+    V2.marquee($('sign'), 16);
+    var firstVisit = !sessionStorage.getItem('v2-curtain');
+    sessionStorage.setItem('v2-curtain', '1');
+    V2.stage({ curtains: firstVisit });
+    API.get('stations')
+      .then(function (r) { stations = r.stations; render(); })
+      .catch(function (e) {
+        $('app').innerHTML = '<div class="msg"><h2>The projector jammed</h2><p>' + esc(e.message) +
+          '. Check your internet and reload.</p><button class="gold-btn" onclick="location.reload()">Reload</button></div>';
+      });
+  </script>
+</body>
+</html>

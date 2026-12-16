@@ -1,0 +1,148 @@
+@import url('https://fonts.googleapis.com/css2?family=Bungee&family=Bungee+Inline&family=Fraunces:ital,opsz,wght@0,9..144,700;0,9..144,900;1,9..144,700;1,9..144,900&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap');
+
+/* "Opening Night": an old picture palace. Velvet, gold, bulbs. */
+:root {
+  --velvet-0: #12030a;
+  --velvet-1: #1f0610;
+  --velvet-2: #3a0a17;
+  --crimson: #a3132a;
+  --crimson-hi: #d42a43;
+  --gold: #f7c64b;
+  --gold-hi: #ffe28a;
+  --gold-lo: #b9861c;
+  --bulb: #fff1c2;
+  --ticket: #f3e3bf;
+  --ticket-ink: #3b1410;
+  --ticket-line: #d8bf8c;
+  --text: #fbecd7;
+  --text-dim: #c9a99a;
+  --ok: #3fbf72;
+  --close: #f7c64b;
+  --bad: #e5484d;
+  --display: "Bungee", Impact, sans-serif;
+  --inline: "Bungee Inline", "Bungee", Impact, sans-serif;
+  --serif: "Fraunces", Georgia, serif;
+  --sans: "DM Sans", system-ui, sans-serif;
+  --spring: cubic-bezier(.3, 1.6, .5, 1);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; }
+body {
+  min-height: 100vh; min-height: 100dvh;
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(247,198,75,.16), transparent 60%),
+    radial-gradient(80% 50% at 50% 110%, rgba(163,19,42,.45), transparent 70%),
+    radial-gradient(140% 100% at 50% 40%, transparent 55%, rgba(0,0,0,.4)),
+    var(--velvet-1);
+  background-attachment: fixed;
+  color: var(--text); font-family: var(--sans); font-size: 16px;
+  overflow-x: hidden; -webkit-text-size-adjust: 100%;
+}
+button, input { font-family: inherit; }
+
+/* Film grain: one tiny SVG noise tile, nudged around so it shimmers. */
+.grain {
+  position: fixed; inset: -50%; z-index: 90; pointer-events: none; opacity: .07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 1s steps(4) infinite;
+}
+@keyframes grain {
+  0% { transform: translate(0, 0); } 25% { transform: translate(-3%, 2%); }
+  50% { transform: translate(2%, -3%); } 75% { transform: translate(-2%, -1%); }
+}
+
+/* ---------- Velvet curtains ---------- */
+.curtains { position: fixed; inset: 0; z-index: 100; pointer-events: none; display: flex; }
+.curtain {
+  flex: 1; height: 100%;
+  background:
+    repeating-linear-gradient(90deg,
+      rgba(0,0,0,.38) 0, rgba(0,0,0,.05) 4%, rgba(255,255,255,.08) 7%, rgba(0,0,0,.05) 10%, rgba(0,0,0,.38) 14.2857%),
+    linear-gradient(180deg, #c0182f, #7b0a1b 70%, #4d0511);
+  box-shadow: inset 0 -30px 40px rgba(0,0,0,.5);
+  transition: transform 1.5s cubic-bezier(.7, 0, .2, 1);
+}
+.curtain.l { transform-origin: left top; box-shadow: inset -20px 0 30px rgba(0,0,0,.5); }
+.curtain.r { transform-origin: right top; box-shadow: inset 20px 0 30px rgba(0,0,0,.5); }
+.curtains.open .curtain.l { transform: translateX(-102%) skewX(4deg); }
+.curtains.open .curtain.r { transform: translateX(102%) skewX(-4deg); }
+.curtains .valance {
+  position: absolute; left: 0; right: 0; top: 0; height: 56px; z-index: 2;
+  background:
+    radial-gradient(circle at 50% 0, transparent 60%, rgba(0,0,0,.25) 61%) 0 100% / 60px 24px repeat-x,
+    linear-gradient(180deg, #8e0c20, #5e0716);
+  border-bottom: 4px solid var(--gold-lo);
+  transition: transform 1.2s .5s var(--ease-out);
+}
+.curtains.open .valance { transform: translateY(-110%); }
+.curtains.gone { display: none; }
+
+/* ---------- Marquee with chasing bulbs ---------- */
+.marquee {
+  position: relative; display: inline-block; padding: 14px 22px;
+  background: linear-gradient(180deg, #2a0710, #12030a);
+  border-radius: 14px; border: 3px solid var(--gold-lo);
+  box-shadow: 0 0 0 6px #12030a, 0 0 0 8px var(--gold-lo), 0 18px 40px rgba(0,0,0,.6);
+}
+.marquee .bulbs { position: absolute; inset: 4px; pointer-events: none; }
+.marquee .bulbs i {
+  position: absolute; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%;
+  background: #6b4b1f;
+}
+.marquee .bulbs i.on { background: var(--bulb); box-shadow: 0 0 6px 2px rgba(255,226,138,.9), 0 0 14px 4px rgba(247,198,75,.45); }
+.marquee .sign {
+  font-family: var(--inline); color: var(--gold-hi); letter-spacing: .04em; line-height: 1;
+  text-shadow: 0 0 12px rgba(247,198,75,.55), 0 2px 0 #7a4f00;
+}
+.marquee .small { display: block; font: 700 11px var(--sans); letter-spacing: .38em; color: var(--text-dim); text-align: center; margin-bottom: 6px; text-transform: uppercase; }
+
+/* ---------- Buttons ---------- */
+.gold-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 58px; padding: 0 28px; border: 0; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold) 55%, #d99d22);
+  color: #3a1405; font: 400 18px var(--display); letter-spacing: .03em; text-decoration: none;
+  box-shadow: 0 6px 0 #8a5a0b, 0 12px 30px rgba(247,198,75,.25), inset 0 2px 0 rgba(255,255,255,.6);
+  transition: transform .1s, box-shadow .1s;
+}
+.gold-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #8a5a0b, inset 0 2px 0 rgba(255,255,255,.6); }
+.gold-btn[disabled] { opacity: .55; }
+.ghost-btn {
+  min-height: 44px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid rgba(247,198,75,.5); background: rgba(0,0,0,.2); color: var(--gold-hi);
+  font: 700 14px var(--sans); text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+}
+.ghost-btn:hover { background: rgba(247,198,75,.12); }
+.ghost-btn.on { background: var(--gold); color: #3a1405; border-color: var(--gold); }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 120;
+  transform: translate(-50%, 30px); opacity: 0; pointer-events: none;
+  background: var(--ticket); color: var(--ticket-ink); font: 700 15px var(--sans);
+  padding: 12px 20px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.5);
+  transition: transform .35s var(--spring), opacity .2s; max-width: 90vw; text-align: center;
+}
+.toast.show { transform: translate(-50%, 0); opacity: 1; }
+
+/* ---------- Living avatars: breathe + blink ---------- */
+.alive { animation: breathe 3.2s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes breathe { 50% { transform: scale(1.03, .975); } }
+.hop { animation: hop .55s var(--spring); }
+@keyframes hop {
+  0% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-18%) scale(.94, 1.08) rotate(-5deg); }
+  60% { transform: translateY(0) scale(1.08, .92); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+/* Fly-out kernels from ../js/popcorn.js sit above everything but curtains. */
+#fx { position: fixed; inset: 0; pointer-events: none; z-index: 95; overflow: hidden; }
+#fx .k { position: absolute; }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .grain, .alive, .hop { animation: none !important; }
+  .curtains { display: none; }
+}
