@@ -31,13 +31,15 @@
     }
     .pill:hover { background: rgba(255,255,255,.12); }
     .rank {
-      display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 14px;
+      display: grid; grid-template-columns: 64px 56px 1fr auto; align-items: center; gap: 14px;
       background: #fffdf8; color: var(--ink); border-radius: 14px;
       padding: 12px 22px; margin-bottom: 9px;
       box-shadow: 0 6px 0 rgba(0,0,0,.25);
       will-change: transform;
     }
     .rank .pos { font: 900 28px "Roboto Slab", serif; color: var(--muted); }
+    .rank .avatar { width: 56px; height: 60px; }
+    .rank.p1 .avatar { transform: scale(1.25); }
     .rank .who { font-size: 23px; font-weight: 700; min-width: 0; }
     .rank .who span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rank .who small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -65,7 +67,8 @@
       .bucket { position: relative; top: 0; max-width: 170px; }
       .ranks h1 { font-size: 40px; text-align: center; }
       .sub { justify-content: center; }
-      .rank { grid-template-columns: 48px 1fr auto; padding: 10px 14px; }
+      .rank { grid-template-columns: 40px 44px 1fr auto; padding: 10px 14px; gap: 10px; }
+      .rank .avatar { width: 44px; height: 47px; }
       .rank .who { font-size: 19px; }
       .rank .score { font-size: 28px; }
       .rank.p1 .who { font-size: 22px; }
@@ -90,6 +93,7 @@
 
   <script src="js/api.js"></script>
   <script src="js/popcorn.js"></script>
+  <script src="js/avatar.js"></script>
   <script>
     var P = window.Popcorn, esc = P.esc;
     var board = null, lastScores = {}, revealTimers = [], firstLoad = true;
@@ -128,7 +132,7 @@
       el.innerHTML = ranked(board).map(function (r) {
         var cls = r.pos == null ? ' waiting' : (r.pos <= 3 ? ' p' + r.pos : '');
         return '<div class="rank' + cls + '" data-key="' + esc(r.key) + '" data-score="' + r.total + '">' +
-          '<div class="pos">' + (r.pos == null ? '&ndash;' : '#' + r.pos) + '</div>' +
+          '<div class="pos">' + (r.pos == null ? '&ndash;' : '#' + r.pos) + '</div>' + Avatar.svg(r.avatar) +
           '<div class="who"><span>' + esc(r.name) + '</span>' + (r.note ? '<small>' + r.note + '</small>' : '') + '</div>' +
           '<div class="score">' + (r.pos == null ? '&ndash;' : r.total) + '</div></div>';
       }).join('');

@@ -99,6 +99,38 @@
     .done-card .bucket svg { width: 100%; display: block; }
     .done-card h2 { font-size: 30px; }
 
+    /* ---- Avatar builder ---- */
+    .builder { margin-top: 22px; padding-top: 20px; border-top: 2px dashed var(--line); }
+    .builder h3 { margin: 0 0 2px; font-size: 20px; font-weight: 900; }
+    .builder .hint { margin: 0 0 12px; color: var(--muted); font-size: 15px; }
+    .preview-wrap { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 6px 0 14px; }
+    .preview { width: 150px; height: 160px; }
+    .preview svg { width: 100%; height: 100%; display: block; }
+    .preview-side { display: grid; gap: 8px; justify-items: start; }
+    .persona { font: 900 22px "Roboto Slab", serif; color: var(--red-dark); }
+    .shuffle {
+      border: 2px solid var(--line); background: #fff; border-radius: 999px; padding: 8px 14px;
+      font: 700 14px Inter, sans-serif; cursor: pointer; color: var(--ink);
+    }
+    .shuffle:hover { border-color: var(--butter); }
+    .seg { display: flex; gap: 4px; background: var(--gray-soft); padding: 4px; border-radius: 12px; margin-bottom: 10px; }
+    .seg button {
+      flex: 1; border: 0; background: transparent; padding: 9px 6px; border-radius: 9px;
+      font: 700 14px Inter, sans-serif; color: var(--muted); cursor: pointer;
+    }
+    .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .opt {
+      border: 2px solid var(--line); background: #fff; border-radius: 14px; padding: 6px 2px 6px;
+      cursor: pointer; display: grid; justify-items: center; gap: 2px;
+      font: 600 12px Inter, sans-serif; color: var(--muted);
+    }
+    .opt svg { width: 58px; height: 62px; }
+    .opt.on { border-color: var(--red); background: #fff6f5; color: var(--ink); box-shadow: 0 3px 0 var(--red); }
+    .who-row { display: flex; align-items: center; gap: 10px; }
+    .who-row .avatar { width: 40px; height: 43px; flex: none; }
+    .done-card .me { width: 170px; height: 182px; margin: 0 auto 4px; display: block; }
+
     .loading { text-align: center; padding: 40px 0; color: var(--muted); }
 
     @media (max-width: 420px) {
@@ -119,11 +151,13 @@
 
   <script src="js/api.js"></script>
   <script src="js/popcorn.js"></script>
+  <script src="js/avatar.js"></script>
   <script>
     var P = window.Popcorn, esc = P.esc;
     var DRAFT_KEY = 'popcorn-draft-v1';
     var stations = [];
     var draft = loadDraft();
+    if (!Avatar.parse(draft.avatar)) draft.avatar = Avatar.random();
     var sending = false, confirmBlank = false, lastError = '';
 
     document.getElementById('heroBucket').innerHTML = P.bucketSvg();
@@ -134,7 +168,7 @@
     }
     function loadDraft() {
       try { var d = JSON.parse(localStorage.getItem(DRAFT_KEY)); if (d && d.id) return d; } catch (e) {}
-      return { id: newId(), name: '', answers: {}, step: 'name' };
+      return { id: newId(), name: '', answers: {}, step: 'name', avatar: Avatar.random() };
     }
     function saveDraft() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch (e) {} }
     function toast(msg) {
@@ -158,14 +192,22 @@
           '<p>This is how you\'ll show up on the scoreboard.</p>' +
           '<form class="stack" id="nameForm">' +
           '<input class="text-in" id="name" maxlength="60" autocomplete="name" placeholder="First name and last initial" value="' + esc(draft.name) + '">' +
+          '<div class="builder"><h3>Make your popcorn</h3><p class="hint">Pick a personality, then dress it up.</p>' +
+          '<div class="preview-wrap"><div class="preview" id="preview"></div>' +
+          '<div class="preview-side"><div class="persona" id="persona"></div>' +
+          '<button type="button" class="shuffle" id="shuffle">Surprise me</button></div></div>' +
+          '<div class="seg">' + ['Personality', 'Hat', 'Extra'].map(function (t, i) {
+            return '<button type="button" data-tab="' + i + '" class="' + (pickTab === i ? 'on' : '') + '">' + t + '</button>';
+          }).join('') + '</div><div class="opts" id="opts"></div></div>' +
           '<button class="big-btn" type="submit">Start tasting</button></form></div>';
+        renderBuilder(false);
         var input = document.getElementById('name');
-        if (!draft.name) setTimeout(function () { input.focus(); }, 50);
+        if (!draft.name && !render.focused) { render.focused = true; setTimeout(function () { input.focus(); }, 50); }
       } else if (draft.step === 'taste') {
         renderTasting(app, dock);
       } else {
         app.innerHTML =
-          '<div class="card done-card"><div class="bucket" id="doneBucket">' + P.bucketSvg('YUM!') + '</div>' +
+          '<div class="card done-card"><div id="doneBucket">' + Avatar.svg(draft.avatar, 'me') + '</div>' +
           '<h2>Your guesses are in, ' + esc(draft.name) + '!</h2>' +
           '<p>Hang tight while the judge grades. Watch the scoreboard to see where you land.</p>' +
           '<div class="stack"><a class="big-btn butter" href="scoreboard.html" style="text-decoration:none">See the scoreboard</a>' +
@@ -177,9 +219,33 @@
       }
     }
 
+    // ---------- Avatar builder ----------
+    var pickTab = 0;
+    function renderBuilder(bounce) {
+      var a = Avatar.parse(draft.avatar);
+      var prev = document.getElementById('preview');
+      if (!prev) return;
+      prev.innerHTML = Avatar.svg(draft.avatar);
+      document.getElementById('persona').textContent = Avatar.FACES[a.f];
+      var names = [Avatar.FACES, Avatar.HATS, Avatar.EXTRAS][pickTab];
+      var key = ['f', 'h', 'x'][pickTab];
+      document.getElementById('opts').innerHTML = names.map(function (n, i) {
+        var b = { f: a.f, h: a.h, x: a.x }; b[key] = i;
+        // Hats and extras are shown on a plain face so the item is easy to see.
+        if (pickTab > 0) { b.f = a.f; }
+        return '<button type="button" class="opt' + (a[key] === i ? ' on' : '') + '" data-key="' + key + '" data-val="' + i + '">' +
+          Avatar.svg(Avatar.code(b)) + '<span>' + esc(n) + '</span></button>';
+      }).join('');
+      if (bounce && !P.REDUCED) {
+        prev.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12) rotate(-4deg)' }, { transform: 'scale(1)' }],
+          { duration: 380, easing: 'cubic-bezier(.3,1.6,.5,1)' });
+        P.burstFrom(prev, 4, .5);
+      }
+    }
+
     function renderTasting(app, dock) {
-      var html = '<div class="hello"><span>Tasting as <b>' + esc(draft.name) + '</b></span>' +
-        '<button class="linkish" id="editName">Change name</button></div>';
+      var html = '<div class="hello"><span class="who-row">' + Avatar.svg(draft.avatar) + '<span>Tasting as <b>' + esc(draft.name) + '</b></span></span>' +
+        '<button class="linkish" id="editName">Change name or look</button></div>';
       var lastCat = null;
       stations.forEach(function (s) {
         if (s.category !== lastCat) { html += '<div class="cat">' + esc(s.category) + '</div>'; lastCat = s.category; }
@@ -218,6 +284,11 @@
         : '';
     }
 
+    function keepName() {
+      var n = document.getElementById('name');
+      if (n) { draft.name = n.value; saveDraft(); }
+    }
+
     // ---------- Actions ----------
 
     function submit() {
@@ -225,7 +296,7 @@
       var n = filledCount();
       if (n < stations.length && !confirmBlank) { confirmBlank = true; updateMeter(); return; }
       sending = true; lastError = ''; updateMeter();
-      API.post({ action: 'submit', id: draft.id, name: draft.name, answers: draft.answers })
+      API.post({ action: 'submit', id: draft.id, name: draft.name, avatar: draft.avatar, answers: draft.answers })
         .then(function () {
           draft.step = 'done'; saveDraft();
           sending = false; confirmBlank = false;
@@ -276,10 +347,16 @@
     document.addEventListener('click', function (e) {
       var t = e.target.closest('button');
       if (!t) return;
+      if (t.dataset.tab != null) { pickTab = +t.dataset.tab; keepName(); render(); return; }
+      if (t.classList.contains('opt')) {
+        var a = Avatar.parse(draft.avatar); a[t.dataset.key] = +t.dataset.val;
+        draft.avatar = Avatar.code(a); saveDraft(); renderBuilder(true); return;
+      }
+      if (t.id === 'shuffle') { draft.avatar = Avatar.random(); saveDraft(); renderBuilder(true); return; }
       if (t.id === 'submit') submit();
       if (t.id === 'editName') { draft.step = 'name'; saveDraft(); render(); }
       if (t.id === 'another') {
-        draft = { id: newId(), name: '', answers: {}, step: 'name' };
+        draft = { id: newId(), name: '', answers: {}, step: 'name', avatar: Avatar.random() };
         saveDraft(); render(); window.scrollTo(0, 0);
       }
     });
