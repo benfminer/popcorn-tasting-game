@@ -138,7 +138,9 @@
           render();
         })
         .catch(function (e) {
-          if (/passcode/i.test(e.message)) {
+          if (/too many/i.test(e.message)) {
+            showGate(e.message);
+          } else if (/passcode/i.test(e.message)) {
             localStorage.removeItem(PASS_KEY); state.pass = '';
             showGate(first ? '' : 'That passcode didn\'t work.');
           } else if (first && !state.data) {
