@@ -7,87 +7,140 @@
   <meta name="theme-color" content="#4a0d0a">
   <link rel="stylesheet" href="css/styles.css">
   <style>
-    body { min-height: 100vh; }
-    .theater {
-      min-height: 100vh;
-      display: grid; grid-template-columns: minmax(280px, 38%) 1fr; gap: 24px;
-      padding: 32px 40px 48px;
+    html, body { height: 100%; }
+    body { display: flex; flex-direction: column; overflow: hidden; }
+
+    .head {
+      display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap;
+      padding: 22px 40px 14px;
     }
-    .bucket {
-      position: sticky; top: 40px;
-      width: 100%; max-width: 380px; margin: 0 auto; display: block;
-      filter: drop-shadow(0 24px 30px rgba(0,0,0,.45));
+    .head h1 {
+      margin: 0; font-size: 52px; font-weight: 900; color: var(--butter);
+      text-shadow: 0 3px 0 #2b0605; line-height: 1;
     }
-    .bucket svg { width: 100%; height: auto; display: block; }
-    .ranks { max-width: 780px; width: 100%; }
-    .ranks h1 {
-      margin: 4px 0 2px; font-size: 56px; font-weight: 900; color: var(--butter);
-      text-shadow: 0 3px 0 #2b0605; line-height: 1.05;
-    }
-    .sub { color: #f3cfc9; font-size: 14px; margin-bottom: 22px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .sub { color: #f3cfc9; font-size: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-left: auto; }
     .pill {
       border: 1.5px solid rgba(255,255,255,.5); background: transparent; color: #fff;
-      padding: 5px 12px; border-radius: 999px; font: 600 13px Inter, sans-serif; cursor: pointer; text-decoration: none;
+      padding: 5px 12px; border-radius: 999px; font: 600 13px Inter, sans-serif; cursor: pointer;
     }
     .pill:hover { background: rgba(255,255,255,.12); }
-    .rank {
-      display: grid; grid-template-columns: 64px 56px 1fr auto; align-items: center; gap: 14px;
-      background: #fffdf8; color: var(--ink); border-radius: 14px;
-      padding: 12px 22px; margin-bottom: 9px;
-      box-shadow: 0 6px 0 rgba(0,0,0,.25);
-      will-change: transform;
+
+    /* The track */
+    .stage { flex: 1; min-height: 0; padding: 0 40px 28px; display: flex; flex-direction: column; }
+    .track {
+      position: relative; flex: 1; min-height: 0;
+      --name-w: 230px; --runner: 64px;
+      background: #2a3a2c;
+      border-radius: 18px;
+      box-shadow: inset 0 0 0 6px #e9e2d3, 0 10px 0 rgba(0,0,0,.3);
+      overflow: hidden;
     }
-    .rank .pos { font: 900 28px "Roboto Slab", serif; color: var(--muted); }
-    .rank .avatar { width: 56px; height: 60px; }
-    .rank.p1 .avatar { transform: scale(1.25); }
-    .rank .who { font-size: 23px; font-weight: 700; min-width: 0; }
-    .rank .who span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .rank .who small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
-    .rank .score { font: 900 34px "Roboto Slab", serif; }
-    .rank.p1 {
-      background: linear-gradient(135deg, #ffe58a, var(--butter));
-      box-shadow: 0 6px 0 #a67c00, 0 0 0 3px #fff3c4;
-      padding: 18px 22px;
+    /* Scale marks along the top and the finish line */
+    .ruler {
+      position: absolute; top: 0; bottom: 0; pointer-events: none;
+      left: calc(6px + var(--name-w) + var(--runner) / 2); right: calc(6px + var(--runner) / 2 + 22px);
     }
-    .rank.p1 .pos { color: var(--red-dark); font-size: 34px; }
-    .rank.p1 .who { font-size: 30px; }
-    .rank.p1 .score { font-size: 44px; color: var(--red-dark); }
-    .rank.p2 .pos { color: #5f6672; }
-    .rank.p3 .pos { color: #9a5a2f; }
-    .rank.waiting { background: #efe6e2; box-shadow: none; }
-    .rank.waiting .who small { color: #5a5148; }
-    .rank.waiting .pos, .rank.waiting .score { color: #5a5148; }
-    .rank.crowned { animation: crown .45s ease-out 3; }
-    @keyframes crown { 50% { transform: translateY(-6px) scale(1.02); } }
-    .msg { color: #f3cfc9; font-size: 18px; padding: 24px 0; }
+    .ruler .tick {
+      position: absolute; top: 6px; bottom: 6px; width: 0;
+      border-left: 2px dashed rgba(255,255,255,.12);
+    }
+    .ruler .tick b {
+      position: absolute; top: 8px; left: 0; transform: translateX(-50%);
+      font: 700 12px Inter, sans-serif; color: rgba(255,255,255,.55);
+    }
+    .finish {
+      position: absolute; top: 30px; bottom: 6px; left: 100%; margin-left: -9px; width: 18px;
+      background: repeating-conic-gradient(#fff 0 25%, #1d1d1d 0 50%) 0 0 / 18px 18px;
+      opacity: .9;
+    }
+
+    .lane {
+      position: absolute; left: 6px; right: 6px; height: var(--lane-h);
+      display: grid; grid-template-columns: var(--name-w) 1fr; align-items: center;
+      transition: top .9s cubic-bezier(.3,.8,.3,1);
+    }
+    .lane::after {
+      content: ""; position: absolute; left: var(--name-w); right: 0; bottom: 0;
+      border-bottom: 2px solid rgba(255,255,255,.18);
+    }
+    .tag {
+      display: flex; align-items: center; gap: 10px; min-width: 0;
+      padding: 0 12px 0 16px; height: 100%;
+      background: #fffdf8; color: var(--ink);
+      border-right: 4px solid var(--butter);
+    }
+    .tag .pos { font: 900 22px "Roboto Slab", serif; color: var(--muted); width: 36px; flex: none; }
+    .tag .who { min-width: 0; }
+    .tag .who span { display: block; font-weight: 700; font-size: var(--name-size); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tag .who small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lane.lead .tag { background: linear-gradient(135deg, #ffe58a, var(--butter)); }
+    .lane.lead .tag .pos { color: var(--red-dark); }
+    .lane.waiting .tag { background: #efe6e2; }
+    .lane.waiting .tag .pos, .lane.waiting .tag small { color: #5a5148; }
+
+    .road { position: relative; height: 100%; margin-right: 22px; }
+    .runner {
+      position: absolute; top: 50%; width: var(--runner);
+      left: calc(var(--p, 0) * (100% - var(--runner)));
+      transform: translateY(-54%);
+      transition: left 1.6s cubic-bezier(.25,.9,.3,1);
+      display: flex; justify-content: center;
+    }
+    .runner .avatar { width: 100%; height: auto; filter: drop-shadow(0 4px 3px rgba(0,0,0,.4)); }
+    .runner.moving .avatar { animation: waddle .32s ease-in-out infinite alternate; }
+    @keyframes waddle { from { transform: rotate(-7deg) translateY(0); } to { transform: rotate(7deg) translateY(-8%); } }
+    .lane.waiting .runner { opacity: .55; }
+
+    .score {
+      position: absolute; left: 100%; top: 50%; transform: translate(4px, -50%);
+      background: #fff; color: var(--ink); border-radius: 999px;
+      padding: 2px 10px; font: 900 var(--score-size) "Roboto Slab", serif;
+      box-shadow: 0 3px 0 rgba(0,0,0,.3); white-space: nowrap;
+    }
+    .lane.lead .score { background: var(--butter); color: var(--red-dark); }
+    .lane.waiting .score { display: none; }
+    /* Near the finish, the score bubble flips to the left side so it stays on the track */
+    .runner.near .score { left: auto; right: 100%; transform: translate(-4px, -50%); }
+
+    .crown {
+      position: absolute; left: 50%; bottom: 88%; width: 62%; transform: translateX(-50%);
+      display: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.4));
+    }
+    .lane.lead .crown { display: block; animation: bob 1.4s ease-in-out infinite; }
+    @keyframes bob { 50% { transform: translate(-50%, -12%); } }
+
+    .msg { color: #f3cfc9; font-size: 18px; padding: 40px; text-align: center; }
     .msg h2 { color: #fff; margin: 0 0 6px; }
 
-    @media (max-width: 860px) {
-      .theater { grid-template-columns: 1fr; padding: 20px 16px; gap: 8px; }
-      .bucket { position: relative; top: 0; max-width: 170px; }
-      .ranks h1 { font-size: 40px; text-align: center; }
-      .sub { justify-content: center; }
-      .rank { grid-template-columns: 40px 44px 1fr auto; padding: 10px 14px; gap: 10px; }
-      .rank .avatar { width: 44px; height: 47px; }
-      .rank .who { font-size: 19px; }
-      .rank .score { font-size: 28px; }
-      .rank.p1 .who { font-size: 22px; }
-      .rank.p1 .score { font-size: 34px; }
+    @media (max-width: 760px) {
+      body { overflow: auto; }
+      .head { padding: 16px 16px 10px; }
+      .head h1 { font-size: 36px; }
+      .sub { margin-left: 0; }
+      .stage { padding: 0 10px 16px; }
+      .track { --name-w: 120px; --runner: 40px; min-height: 70vh; }
+      .tag { padding: 0 6px 0 8px; gap: 4px; }
+      .tag .pos { font-size: 15px; width: 24px; }
+      .tag .who small { display: none; }
+      .ruler .tick b { font-size: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .lane, .runner { transition: none; }
+      .runner.moving .avatar, .lane.lead .crown { animation: none; }
     }
   </style>
 </head>
 <body class="theater-bg">
-  <div class="theater">
-    <div><div class="bucket" id="bucket"></div></div>
-    <div class="ranks">
-      <h1>Scoreboard</h1>
-      <div class="sub">
-        <span>Most points wins &middot; updates every 20 seconds</span>
-        <button class="pill" id="replay">Replay the pop</button>
-        <button class="pill" id="full">Full screen</button>
-      </div>
-      <div id="rows"><div class="msg">Popping...</div></div>
+  <div class="head">
+    <h1>The Popcorn Race</h1>
+    <div class="sub">
+      <span id="info">Most points wins &middot; updates every 20 seconds</span>
+      <button class="pill" id="replay">Replay the race</button>
+      <button class="pill" id="full">Full screen</button>
     </div>
+  </div>
+  <div class="stage">
+    <div class="track" id="track"><div class="msg">Lining up the racers...</div></div>
   </div>
   <div class="toast" id="toast"></div>
 
@@ -96,15 +149,11 @@
   <script src="js/avatar.js"></script>
   <script>
     var P = window.Popcorn, esc = P.esc;
-    var board = null, lastScores = {}, revealTimers = [], firstLoad = true;
-    var bucketEl = document.getElementById('bucket');
-    bucketEl.innerHTML = P.bucketSvg();
-    P.popLoop(bucketEl, 380);
-
-    function mouth() {
-      var r = bucketEl.querySelector('.mouth').getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    }
+    var track = document.getElementById('track');
+    var board = null, lanes = {}, lastLeader = null, firstLoad = true;
+    var CROWN = '<svg class="crown" viewBox="0 0 40 26" aria-hidden="true">' +
+      '<polygon points="3,23 5,5 13,14 20,1 27,14 35,5 37,23" fill="#f4c542" stroke="#a67c00" stroke-width="2" stroke-linejoin="round"/>' +
+      '<circle cx="20" cy="17" r="2.6" fill="#c8322b"/></svg>';
 
     function ranked(b) {
       var total = b.stationCount;
@@ -116,98 +165,139 @@
       graded.forEach(function (r, i) {
         if (r.total !== prev) { pos = i + 1; prev = r.total; }
         r.pos = pos;
-        r.note = r.graded < total ? 'still grading (' + r.graded + ' of ' + total + ')' : '';
+        r.note = r.graded < total ? 'graded ' + r.graded + ' of ' + total : 'all graded';
       });
       waiting.forEach(function (r) { r.pos = null; r.note = 'waiting to be graded'; });
       return graded.concat(waiting);
     }
 
-    function render(doReveal) {
-      revealTimers.forEach(clearTimeout); revealTimers = [];
-      var el = document.getElementById('rows');
-      if (!board.players.length) {
-        el.innerHTML = '<div class="msg"><h2>No players yet</h2>Scores pop out of the bucket once answers come in.</div>';
+    // Draw the scale once per layout: a mark every 2 points, up to the max score.
+    function drawRuler(max) {
+      var ticks = '';
+      var step = (max > 24 || narrow()) ? 4 : 2;
+      for (var s = 0; s <= max; s += step) {
+        ticks += '<div class="tick" style="left:' + (s / max * 100) + '%"><b>' + s + '</b></div>';
+      }
+      return '<div class="ruler">' + ticks + '<div class="finish"></div></div>';
+    }
+
+    function narrow() { return window.innerWidth < 760; }
+
+    function sizeLanes(n) {
+      var h = track.clientHeight - 12 - 26; // frame + room for the scale numbers
+      var laneH = Math.max(40, Math.min(96, Math.floor(h / Math.max(n, 1))));
+      track.style.setProperty('--lane-h', laneH + 'px');
+      track.style.setProperty('--runner', Math.round(laneH * (narrow() ? .8 : .95)) + 'px');
+      track.style.setProperty('--name-size', Math.max(14, Math.min(24, Math.round(laneH * .3))) + 'px');
+      track.style.setProperty('--score-size', Math.max(14, Math.min(28, Math.round(laneH * .3))) + 'px');
+      return laneH;
+    }
+
+    function makeLane(r) {
+      var el = document.createElement('div');
+      el.className = 'lane';
+      el.innerHTML =
+        '<div class="tag"><div class="pos"></div><div class="who"><span></span><small></small></div></div>' +
+        '<div class="road"><div class="runner">' + CROWN + Avatar.svg(r.avatar) + '<div class="score"></div></div></div>';
+      track.appendChild(el);
+      return el;
+    }
+
+    // fromStart: everyone lines up at 0 and races to their score (first load / replay).
+    function render(fromStart) {
+      var list = ranked(board);
+      var max = Math.max(2, board.stationCount * 2);
+
+      if (!list.length) {
+        lanes = {}; lastLeader = null;
+        track.innerHTML = '<div class="msg"><h2>No racers yet</h2>Players show up on the track as soon as they submit.</div>';
         return;
       }
-      el.innerHTML = ranked(board).map(function (r) {
-        var cls = r.pos == null ? ' waiting' : (r.pos <= 3 ? ' p' + r.pos : '');
-        return '<div class="rank' + cls + '" data-key="' + esc(r.key) + '" data-score="' + r.total + '">' +
-          '<div class="pos">' + (r.pos == null ? '&ndash;' : '#' + r.pos) + '</div>' + Avatar.svg(r.avatar) +
-          '<div class="who"><span>' + esc(r.name) + '</span>' + (r.note ? '<small>' + r.note + '</small>' : '') + '</div>' +
-          '<div class="score">' + (r.pos == null ? '&ndash;' : r.total) + '</div></div>';
-      }).join('');
-      if (doReveal) reveal(); else popChanged();
-    }
+      if (fromStart || !track.querySelector('.ruler')) {
+        lanes = {};
+        track.innerHTML = drawRuler(max);
+      } else {
+        track.querySelector('.ruler').outerHTML = drawRuler(max); // redraw for a new screen size
+      }
 
-    // Each row bursts out of the bucket and lands in its spot. Last place first, winner last.
-    function reveal() {
-      var rows = Array.prototype.slice.call(document.querySelectorAll('.rank'));
-      rows.forEach(function (r) { lastScores[r.dataset.key] = r.dataset.score; });
-      if (P.REDUCED) return;
-      rows.forEach(function (r) { r.style.visibility = 'hidden'; });
-      var order = rows.slice().reverse();
-      var step = Math.max(140, Math.min(320, 3200 / order.length));
-      order.forEach(function (r, i) {
-        var isWinner = r.classList.contains('p1');
-        var delay = 300 + i * step + (isWinner ? 700 : 0);
-        revealTimers.push(setTimeout(function () {
-          var m = mouth();
-          var b = r.getBoundingClientRect();
-          var dx = m.x - (b.left + b.width / 2), dy = m.y - (b.top + b.height / 2);
-          var tilt = P.rand(-10, 10);
-          r.style.visibility = '';
-          P.burst(m.x, m.y, isWinner ? 22 : 6, isWinner ? 1.4 : 1);
-          r.animate([
-            { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.08) rotate(' + tilt * 2 + 'deg)', opacity: 0 },
-            { offset: .45, transform: 'translate(' + dx * .45 + 'px,' + (dy * .45 - 170) + 'px) scale(.65) rotate(' + tilt + 'deg)', opacity: 1 },
-            { offset: .8, transform: 'translate(0,-6px) scale(1.05) rotate(0deg)', opacity: 1 },
-            { transform: 'none', opacity: 1 }
-          ], { duration: isWinner ? 1200 : 900, easing: 'cubic-bezier(.2,.75,.3,1)' });
-          if (isWinner) {
-            revealTimers.push(setTimeout(function () {
-              r.classList.add('crowned');
-              var rb = r.getBoundingClientRect();
-              P.burst(rb.left + rb.width * .2, rb.top + 10, 10, .9);
-              P.burst(rb.right - rb.width * .2, rb.top + 10, 10, .9);
-            }, 1150));
-          }
-        }, delay));
-      });
-    }
+      var laneH = sizeLanes(list.length);
+      var seen = {};
+      // Everyone tied for first wears a crown.
+      var leaders = list.filter(function (r) { return r.pos === 1 && r.total > 0; }).map(function (r) { return r.key; });
+      var leaderKey = leaders.join('|') || null;
 
-    // On auto-refresh, rows whose score changed get a little pop.
-    function popChanged() {
-      document.querySelectorAll('.rank').forEach(function (r) {
-        var k = r.dataset.key, sc = r.dataset.score;
-        if (lastScores[k] !== undefined && lastScores[k] !== sc && !P.REDUCED) {
-          r.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }, { transform: 'scale(1)' }], { duration: 500, easing: 'ease-out' });
-          var b = r.getBoundingClientRect();
-          P.burst(b.right - 40, b.top + b.height / 2, 5, .6);
-        } else if (lastScores[k] === undefined && !firstLoad && !P.REDUCED) {
-          P.burstFrom(r, 6, .7); // a new player just showed up
+      list.forEach(function (r, i) {
+        seen[r.key] = true;
+        var el = lanes[r.key], isNew = !el;
+        if (isNew) { el = lanes[r.key] = makeLane(r); el.style.top = (6 + 26 + i * laneH) + 'px'; }
+        el.style.top = (6 + 26 + i * laneH) + 'px';
+        el.classList.toggle('waiting', r.pos == null);
+        el.classList.toggle('lead', leaders.indexOf(r.key) > -1);
+        el.querySelector('.pos').textContent = r.pos == null ? '-' : '#' + r.pos;
+        el.querySelector('.who span').textContent = r.name;
+        el.querySelector('.who small').textContent = r.note;
+
+        var runner = el.querySelector('.runner');
+        var p = Math.min(1, (r.pos == null ? 0 : r.total) / max);
+        var old = parseFloat(runner.style.getPropertyValue('--p') || '0');
+        runner.classList.toggle('near', p > (narrow() ? .55 : .85));
+        runner.querySelector('.score').textContent = r.total + (r.total === 1 ? ' pt' : ' pts');
+
+        if (isNew && fromStart) {
+          runner.style.setProperty('--p', 0);
+          // Stagger the start so racers take off one after another.
+          setTimeout(function () { move(runner, p); }, P.REDUCED ? 0 : 400 + i * 120);
+        } else if (Math.abs(p - old) > 0.0001) {
+          move(runner, p);
+          if (!isNew && !P.REDUCED) setTimeout(function () { P.burstFrom(runner, 6, .6); }, 1500);
+        } else if (isNew) {
+          runner.style.setProperty('--p', p);
+          if (!firstLoad && !P.REDUCED) P.burstFrom(runner, 6, .7); // a new player joined
         }
-        lastScores[k] = sc;
       });
+
+      Object.keys(lanes).forEach(function (k) {
+        if (!seen[k]) { lanes[k].remove(); delete lanes[k]; }
+      });
+
+      if (leaderKey && leaderKey !== lastLeader && !P.REDUCED) {
+        setTimeout(function () {
+          leaders.forEach(function (k) { if (lanes[k]) P.burstFrom(lanes[k].querySelector('.runner'), 18, 1.2); });
+        }, fromStart ? 2400 : 1600);
+      }
+      lastLeader = leaderKey;
+    }
+
+    function move(runner, p) {
+      if (P.REDUCED) { runner.style.setProperty('--p', p); return; }
+      runner.classList.add('moving');
+      runner.style.setProperty('--p', p);
+      clearTimeout(runner._stop);
+      runner._stop = setTimeout(function () { runner.classList.remove('moving'); }, 1600);
     }
 
     function load() {
       API.get('board')
         .then(function (b) {
           board = b;
-          var reveal = firstLoad;
-          render(reveal);
+          render(firstLoad);
           firstLoad = false;
         })
         .catch(function (e) {
-          if (firstLoad) document.getElementById('rows').innerHTML = '<div class="msg"><h2>Can\'t reach the game</h2>' + esc(e.message) + '. Retrying...</div>';
+          if (firstLoad) track.innerHTML = '<div class="msg"><h2>Can\'t reach the game</h2>' + esc(e.message) + '. Retrying...</div>';
         });
     }
 
-    document.getElementById('replay').onclick = function () { if (board) render(true); };
+    document.getElementById('replay').onclick = function () { if (board) { lastLeader = null; render(true); } };
     document.getElementById('full').onclick = function () {
       if (document.fullscreenElement) document.exitFullscreen();
       else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
     };
+    var resizeT;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeT);
+      resizeT = setTimeout(function () { if (board && board.players.length) render(false); }, 150);
+    });
 
     load();
     setInterval(load, 20000);
