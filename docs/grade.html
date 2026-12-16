@@ -231,7 +231,7 @@
 
     // Bunch everyone's guesses for one station: identical answers share one row.
     function groupsFor(st) {
-      var byNorm = {}, groups = [];
+      var byNorm = Object.create(null), groups = []; // no built-in keys, so a guess like "constructor" is safe
       state.data.players.forEach(function (p) {
         var guess = p.answers[st.id] || '';
         var k = norm(guess);
