@@ -29,9 +29,9 @@ v2 is a movie-premiere redesign (ticket, film-reel stations, hold-to-pop submit,
 
 ## Game day
 1. On the judge page, use **Clear all players** (type CLEAR) to remove test entries, including any added while testing v2.
-2. Put a QR code to the player page on the table.
+2. Put a QR code to the player page on the table (posters in `qr/`). The judge gets the judge-page QR card; keep that one off the tables.
 3. Grade on the judge page. Tap a selected button again to undo it. In v2 you can also use the keys 1 / 2 / 3.
-4. Open the scoreboard on the projector. It refreshes every 20 seconds; "Replay the reveal" redoes the podium reveal.
+4. When grading is done, the judge opens the scoreboard from the judge page and puts it on the projector for the reveal. Players' pages don't link to it. "Replay the reveal" runs the reveal again.
 
 ## Practice
 The judge page has **Add 12 test players** (8 come graded, 4 left to practice on).

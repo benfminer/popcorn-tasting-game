@@ -213,8 +213,8 @@
         app.innerHTML =
           '<div class="card done-card"><div id="doneBucket">' + Avatar.svg(draft.avatar, 'me') + '</div>' +
           '<h2>Your guesses are in, ' + esc(draft.name) + '!</h2>' +
-          '<p>Hang tight while the judge grades. Watch the scoreboard to see where you land.</p>' +
-          '<div class="stack"><a class="big-btn butter" href="scoreboard.html" style="text-decoration:none">See the scoreboard</a>' +
+          '<p>Hang tight while the judge grades. The winners get revealed once grading is done!</p>' +
+          '<div class="stack">' +
           '<button class="linkish" id="another">New player on this phone</button></div></div>';
         setTimeout(function () {
           var b = document.getElementById('doneBucket');
