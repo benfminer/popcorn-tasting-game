@@ -71,6 +71,27 @@
     .choice.on.c1 { background: var(--butter); border-color: var(--butter); color: var(--ink); }
     .choice.on.c0 { background: var(--red); border-color: var(--red); color: #fff; }
     .next { margin-top: 24px; }
+
+    /* ---- View toggle ---- */
+    .viewtoggle { display: inline-flex; border: 1px solid rgba(255,255,255,.5); border-radius: 999px; overflow: hidden; }
+    .viewtoggle button {
+      border: 0; background: transparent; color: #fff; font: 600 13px Inter, sans-serif;
+      padding: 7px 14px; cursor: pointer;
+    }
+    .viewtoggle button.on { background: #fff; color: var(--red-dark); }
+
+    /* ---- By-station view ---- */
+    .keybox {
+      display: inline-block; margin: 10px 0 6px; padding: 8px 14px; border-radius: 10px;
+      background: var(--butter-soft); border: 1px solid var(--butter); font-size: 15px;
+    }
+    .keybox b { font-size: 19px; }
+    .keybox .missing { color: var(--red-dark); font-weight: 600; }
+    .who { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 13px; color: var(--muted); }
+    .who span { display: inline-flex; align-items: center; gap: 4px; }
+    .who .avatar { width: 20px; height: 22px; }
+    .many { display: inline-block; margin-left: 8px; padding: 1px 9px; border-radius: 999px; background: var(--red-dark); color: #fff; font: 700 12px Inter, sans-serif; vertical-align: 3px; }
+    .mixed { font-size: 12px; color: var(--red-dark); margin-top: 4px; font-weight: 600; }
     .empty { padding: 72px 32px; text-align: center; color: var(--muted); }
     .empty h2 { color: var(--ink); }
 
@@ -92,7 +113,18 @@
   <script>
     var P = window.Popcorn, esc = P.esc;
     var LABELS = { 2: 'Correct +2', 1: 'Close +1', 0: 'Wrong 0' };
-    var state = { data: null, selected: null, confirmReset: false, busy: false };
+    var state = {
+      data: null, selected: null, station: null, confirmReset: false, busy: false,
+      view: localStorage.getItem('gradeView') === 'station' ? 'station' : 'player'
+    };
+    function playerByKey(k) { return state.data.players.filter(function (x) { return x.key === k; })[0]; }
+    // Two guesses count as "the same" if they match ignoring capitals and extra spaces.
+    function norm(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+    function choicesHtml(g, attrs) {
+      return '<div class="choices">' + [2, 1, 0].map(function (v) {
+        return '<button class="choice c' + v + (g === v ? ' on' : '') + '" ' + attrs + ' data-pts="' + v + '">' + LABELS[v] + '</button>';
+      }).join('') + '</div>';
+    }
 
     function toast(msg) {
       var t = document.getElementById('toast');
@@ -111,6 +143,8 @@
           state.data = d;
           var keys = d.players.map(function (p) { return p.key; });
           if (!state.selected || keys.indexOf(state.selected) < 0) state.selected = keys[0] || null;
+          var sids = d.stations.map(function (s) { return s.id; });
+          if (!state.station || sids.indexOf(state.station) < 0) state.station = sids[0] || null;
           render();
         })
         .catch(function (e) {
@@ -133,9 +167,12 @@
         '<header class="topbar"><a class="brand" href="index.html"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#kernel"/></svg>' +
         '<h1>Judge\'s Table</h1></a>' +
         '<span class="count">' + n + (n === 1 ? ' player' : ' players') + '</span>' +
+        '<span class="viewtoggle"><button data-view="player"' + (state.view === 'player' ? ' class="on"' : '') + '>By player</button>' +
+        '<button data-view="station"' + (state.view === 'station' ? ' class="on"' : '') + '>By station</button></span>' +
         '<a class="hbtn" href="scoreboard.html" target="_blank" rel="noopener">Open scoreboard</a>' +
         '<button class="hbtn solid" id="refresh">Refresh</button></header>';
-      document.getElementById('root').innerHTML = header + (n ? gradeHtml(d) : emptyHtml());
+      document.getElementById('root').innerHTML = header +
+        (!n ? emptyHtml() : state.view === 'station' ? stationHtml(d) : gradeHtml(d));
     }
 
     function toolsHtml() {
@@ -177,9 +214,7 @@
           '<div class="station">' + esc(st.title) + '</div>' +
           '<div><div class="guess' + (guess ? '' : ' blank') + '">' + (guess ? esc(guess) : 'left blank') + '</div>' +
           '<div class="answer">Answer: ' + (st.answer ? '<b>' + esc(st.answer) + '</b>' : '<span class="missing">not set in the Answer Key tab</span>') + '</div></div>' +
-          '<div class="choices">' + [2, 1, 0].map(function (v) {
-            return '<button class="choice c' + v + (g === v ? ' on' : '') + '" data-station="' + st.id + '" data-pts="' + v + '">' + LABELS[v] + '</button>';
-          }).join('') + '</div></div>';
+          choicesHtml(g, 'data-station="' + st.id + '"') + '</div>';
       });
 
       var idx = d.players.indexOf(p);
@@ -190,6 +225,77 @@
         '<section class="sheet"><div class="sheet-head">' + Avatar.svg(p.avatar) + '<h2>' + esc(p.name) + '</h2>' +
         '<span class="total">' + s.total + ' pts</span><span class="meta">' + s.graded + ' of ' + total + ' graded</span></div>' +
         rows + nextBtn + '</section></div>';
+    }
+
+    // ---------- By-station view ----------
+
+    // Bunch everyone's guesses for one station: identical answers share one row.
+    function groupsFor(st) {
+      var byNorm = {}, groups = [];
+      state.data.players.forEach(function (p) {
+        var guess = p.answers[st.id] || '';
+        var k = norm(guess);
+        if (!byNorm[k]) { byNorm[k] = { guess: guess.trim(), players: [] }; groups.push(byNorm[k]); }
+        byNorm[k].players.push(p);
+      });
+      // Biggest groups first; blanks last.
+      groups.sort(function (a, b) {
+        if (!a.guess !== !b.guess) return a.guess ? -1 : 1;
+        return b.players.length - a.players.length;
+      });
+      return groups;
+    }
+
+    function stationHtml(d) {
+      var n = d.players.length;
+      var list = d.stations.map(function (st) {
+        var graded = d.players.filter(function (p) { return p.grades[st.id] != null; }).length;
+        return '<button class="player' + (st.id === state.station ? ' active' : '') + '" data-sid="' + esc(st.id) + '">' +
+          '<div class="row"><span class="name">' + esc(st.title) + '</span><span class="sub" style="margin:0">' + esc(st.category) + '</span></div>' +
+          '<div class="bar"><span style="width:' + Math.round(graded / n * 100) + '%"></span></div>' +
+          '<div class="sub">' + graded + ' of ' + n + ' graded</div></button>';
+      }).join('');
+
+      var st = d.stations.filter(function (x) { return x.id === state.station; })[0];
+      var groups = state.groups = groupsFor(st);
+      var graded = d.players.filter(function (p) { return p.grades[st.id] != null; }).length;
+
+      var rows = groups.map(function (g, i) {
+        var gs = g.players.map(function (p) { return p.grades[st.id]; });
+        var same = gs.every(function (x) { return x === gs[0]; });
+        var grade = same && gs[0] != null ? gs[0] : null;
+        var who = '<div class="who">' + g.players.map(function (p) {
+          return '<span>' + Avatar.svg(p.avatar) + esc(p.name) + '</span>';
+        }).join('') + '</div>';
+        return '<div class="item' + (grade != null ? ' g' + grade : '') + '">' +
+          '<div class="guess' + (g.guess ? '' : ' blank') + '" style="grid-column:1 / 3">' +
+          (g.guess ? esc(g.guess) : 'left blank') +
+          (g.players.length > 1 ? '<span class="many">' + g.players.length + ' people</span>' : '') +
+          (!same ? '<div class="mixed">Graded differently per player. Tapping a button sets all of them.</div>' : '') +
+          who + '</div>' +
+          choicesHtml(grade, 'data-group="' + i + '"') + '</div>';
+      }).join('');
+
+      var idx = d.stations.indexOf(st);
+      var nextBtn = idx < d.stations.length - 1
+        ? '<button class="btn next" id="nextStation">Next station: ' + esc(d.stations[idx + 1].title) + ' &rarr;</button>' : '';
+
+      return '<div class="grade"><aside class="players"><h3>Stations</h3>' + list + toolsHtml() + '</aside>' +
+        '<section class="sheet"><div class="sheet-head"><h2>' + esc(st.title) + '</h2>' +
+        '<span class="meta">' + esc(st.category) + ' &middot; ' + graded + ' of ' + n + ' graded</span></div>' +
+        '<div class="keybox">Answer: ' + (st.answer ? '<b>' + esc(st.answer) + '</b>' : '<span class="missing">not set in the Answer Key tab</span>') + '</div>' +
+        rows + nextBtn + '</section></div>';
+    }
+
+    // Save one player's grade for one station; put it back if the save fails.
+    function saveGrade(p, sid, next) {
+      var before = p.grades[sid];
+      if (next === null) delete p.grades[sid]; else p.grades[sid] = next;
+      return API.post({ action: 'grade', key: p.key, name: p.name, stationId: sid, points: next })
+        .catch(function (err) {
+          if (before === undefined) delete p.grades[sid]; else p.grades[sid] = before;
+          throw err;
+        });
     }
 
     // ---------- Events ----------
@@ -217,20 +323,37 @@
         var ps = state.data.players, i = ps.map(function (p) { return p.key; }).indexOf(state.selected);
         state.selected = ps[i + 1].key; render(); window.scrollTo(0, 0); return;
       }
+      if (t.dataset.view) {
+        state.view = t.dataset.view; localStorage.setItem('gradeView', state.view);
+        render(); window.scrollTo(0, 0); return;
+      }
+      if (t.dataset.sid) { state.station = t.dataset.sid; render(); window.scrollTo(0, 0); return; }
+      if (t.id === 'nextStation') {
+        var ss = state.data.stations, j = ss.map(function (s) { return s.id; }).indexOf(state.station);
+        state.station = ss[j + 1].id; render(); window.scrollTo(0, 0); return;
+      }
       if (t.classList.contains('choice')) {
-        var p = state.data.players.filter(function (x) { return x.key === state.selected; })[0];
-        var sid = t.dataset.station, pts = Number(t.dataset.pts);
-        var before = p.grades[sid];
-        var next = before === pts ? null : pts; // tapping the same button again clears it
-        if (next === null) delete p.grades[sid]; else p.grades[sid] = next;
+        var pts = Number(t.dataset.pts), sid, people;
+        if (t.dataset.group != null) {
+          sid = state.station;
+          people = state.groups[Number(t.dataset.group)].players;
+        } else {
+          sid = t.dataset.station;
+          people = [playerByKey(state.selected)];
+        }
+        // Tapping the button that's already lit clears it (for everyone in the group).
+        var allOn = people.every(function (p) { return p.grades[sid] === pts; });
+        var next = allOn ? null : pts;
         if (next === 2) P.burstFrom(t, 7, .55);
         if (next === 1) P.burstFrom(t, 3, .45);
+        var saves = people.map(function (p) { return saveGrade(p, sid, next); });
         render();
-        API.post({ action: 'grade', key: p.key, name: p.name, stationId: sid, points: next })
-          .catch(function (err) {
-            if (before === undefined) delete p.grades[sid]; else p.grades[sid] = before;
+        Promise.all(saves.map(function (s) { return s.then(function () { return null; }, function (e) { return e; }); }))
+          .then(function (errs) {
+            errs = errs.filter(Boolean);
+            if (!errs.length) return;
             render();
-            toast('Did not save: ' + err.message);
+            toast((people.length > 1 ? errs.length + ' of ' + people.length + ' did not save: ' : 'Did not save: ') + errs[0].message);
           });
       }
     });
