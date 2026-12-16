@@ -38,7 +38,11 @@
     .stack { display: grid; gap: 14px; }
 
     /* ---- Stations ---- */
-    .hello { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 4px 4px; }
+    .hello {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      margin: 0 0 6px; padding: 10px 14px; background: #fff; border-radius: 14px;
+      box-shadow: 0 6px 18px rgba(74,13,10,.14), 0 0 0 1px var(--line);
+    }
     .hello b { font: 900 22px "Roboto Slab", serif; }
     .linkish { background: none; border: 0; color: var(--red-dark); font: 600 14px Inter, sans-serif; text-decoration: underline; cursor: pointer; padding: 4px; }
 
@@ -243,18 +247,27 @@
       }
     }
 
+    // A different nudge in each box so the list doesn't feel copy-pasted.
+    var PROMPTS = [
+      'What flavor do you taste?', 'Hmm, what is that?', 'Name that flavor', 'Your best guess',
+      'What does this remind you of?', 'Trust your taste buds', 'Take a bite, then guess',
+      'Sweet, savory, or something else?', 'Any idea what this is?', 'One more crunch. What is it?',
+      'Saved the best for last?'
+    ];
+
     function renderTasting(app, dock) {
       var html = '<div class="hello"><span class="who-row">' + Avatar.svg(draft.avatar) + '<span>Tasting as <b>' + esc(draft.name) + '</b></span></span>' +
         '<button class="linkish" id="editName">Change name or look</button></div>';
       var lastCat = null;
-      stations.forEach(function (s) {
+      stations.forEach(function (s, i) {
+        var prompt = i === stations.length - 1 ? PROMPTS[PROMPTS.length - 1] : PROMPTS[i % (PROMPTS.length - 1)];
         if (s.category !== lastCat) { html += '<div class="cat">' + esc(s.category) + '</div>'; lastCat = s.category; }
         var v = draft.answers[s.id] || '';
         html += '<div class="station' + (v.trim() ? ' done' : '') + '" data-station="' + s.id + '">' +
           '<div class="tent">' + s.number + '<svg class="pop" viewBox="0 0 40 40"><use href="#kernel"/></svg></div>' +
           '<div><label for="in-' + s.id + '">' + esc(s.title) + '</label>' +
           '<input class="text-in" id="in-' + s.id + '" data-id="' + s.id + '" maxlength="120" autocomplete="off" ' +
-          'placeholder="What flavor do you taste?" value="' + esc(v) + '"></div></div>';
+          'placeholder="' + prompt + '" value="' + esc(v) + '"></div></div>';
       });
       if (lastError) html += '<div class="note err">' + esc(lastError) + '</div>';
       app.innerHTML = html;
