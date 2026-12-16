@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bungee&family=Bungee+Inline&family=Fraunces:ital,opsz,wght@0,9..144,700;0,9..144,900;1,9..144,700;1,9..144,900&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bungee&family=Bungee+Inline&family=Shrikhand&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap');
 
 /* "Opening Night": an old picture palace. Velvet, gold, bulbs. */
 :root {
@@ -21,7 +21,7 @@
   --bad: #e5484d;
   --display: "Bungee", Impact, sans-serif;
   --inline: "Bungee Inline", "Bungee", Impact, sans-serif;
-  --serif: "Fraunces", Georgia, serif;
+  --serif: "Shrikhand", Georgia, serif;
   --sans: "DM Sans", system-ui, sans-serif;
   --spring: cubic-bezier(.3, 1.6, .5, 1);
   --ease-out: cubic-bezier(.2, .8, .2, 1);
@@ -37,6 +37,7 @@ body {
     var(--velvet-1);
   background-attachment: fixed;
   color: var(--text); font-family: var(--sans); font-size: 16px;
+  font-synthesis: none; /* Shrikhand is already bold + slanted; don't fake more */
   overflow-x: hidden; -webkit-text-size-adjust: 100%;
 }
 button, input { font-family: inherit; }
