@@ -1,0 +1,6 @@
+# Private: Apps Script code (test data hints at answers) and clasp config
+apps-script/
+.clasp.json
+archive/
+.impeccable/
+.DS_Store

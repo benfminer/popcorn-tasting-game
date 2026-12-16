@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scoreboard - Popcorn Tasting Game</title>
+  <meta name="theme-color" content="#4a0d0a">
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    body { min-height: 100vh; }
+    .theater {
+      min-height: 100vh;
+      display: grid; grid-template-columns: minmax(280px, 38%) 1fr; gap: 24px;
+      padding: 32px 40px 48px;
+    }
+    .bucket {
+      position: sticky; top: 40px;
+      width: 100%; max-width: 380px; margin: 0 auto; display: block;
+      filter: drop-shadow(0 24px 30px rgba(0,0,0,.45));
+    }
+    .bucket svg { width: 100%; height: auto; display: block; }
+    .ranks { max-width: 780px; width: 100%; }
+    .ranks h1 {
+      margin: 4px 0 2px; font-size: 56px; font-weight: 900; color: var(--butter);
+      text-shadow: 0 3px 0 #2b0605; line-height: 1.05;
+    }
+    .sub { color: #f3cfc9; font-size: 14px; margin-bottom: 22px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      border: 1.5px solid rgba(255,255,255,.5); background: transparent; color: #fff;
+      padding: 5px 12px; border-radius: 999px; font: 600 13px Inter, sans-serif; cursor: pointer; text-decoration: none;
+    }
+    .pill:hover { background: rgba(255,255,255,.12); }
+    .rank {
+      display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 14px;
+      background: #fffdf8; color: var(--ink); border-radius: 14px;
+      padding: 12px 22px; margin-bottom: 9px;
+      box-shadow: 0 6px 0 rgba(0,0,0,.25);
+      will-change: transform;
+    }
+    .rank .pos { font: 900 28px "Roboto Slab", serif; color: var(--muted); }
+    .rank .who { font-size: 23px; font-weight: 700; min-width: 0; }
+    .rank .who span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rank .who small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
+    .rank .score { font: 900 34px "Roboto Slab", serif; }
+    .rank.p1 {
+      background: linear-gradient(135deg, #ffe58a, var(--butter));
+      box-shadow: 0 6px 0 #a67c00, 0 0 0 3px #fff3c4;
+      padding: 18px 22px;
+    }
+    .rank.p1 .pos { color: var(--red-dark); font-size: 34px; }
+    .rank.p1 .who { font-size: 30px; }
+    .rank.p1 .score { font-size: 44px; color: var(--red-dark); }
+    .rank.p2 .pos { color: #5f6672; }
+    .rank.p3 .pos { color: #9a5a2f; }
+    .rank.waiting { background: #efe6e2; box-shadow: none; }
+    .rank.waiting .who small { color: #5a5148; }
+    .rank.waiting .pos, .rank.waiting .score { color: #5a5148; }
+    .rank.crowned { animation: crown .45s ease-out 3; }
+    @keyframes crown { 50% { transform: translateY(-6px) scale(1.02); } }
+    .msg { color: #f3cfc9; font-size: 18px; padding: 24px 0; }
+    .msg h2 { color: #fff; margin: 0 0 6px; }
+
+    @media (max-width: 860px) {
+      .theater { grid-template-columns: 1fr; padding: 20px 16px; gap: 8px; }
+      .bucket { position: relative; top: 0; max-width: 170px; }
+      .ranks h1 { font-size: 40px; text-align: center; }
+      .sub { justify-content: center; }
+      .rank { grid-template-columns: 48px 1fr auto; padding: 10px 14px; }
+      .rank .who { font-size: 19px; }
+      .rank .score { font-size: 28px; }
+      .rank.p1 .who { font-size: 22px; }
+      .rank.p1 .score { font-size: 34px; }
+    }
+  </style>
+</head>
+<body class="theater-bg">
+  <div class="theater">
+    <div><div class="bucket" id="bucket"></div></div>
+    <div class="ranks">
+      <h1>Scoreboard</h1>
+      <div class="sub">
+        <span>Most points wins &middot; updates every 20 seconds</span>
+        <button class="pill" id="replay">Replay the pop</button>
+        <button class="pill" id="full">Full screen</button>
+      </div>
+      <div id="rows"><div class="msg">Popping...</div></div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script src="js/api.js"></script>
+  <script src="js/popcorn.js"></script>
+  <script>
+    var P = window.Popcorn, esc = P.esc;
+    var board = null, lastScores = {}, revealTimers = [], firstLoad = true;
+    var bucketEl = document.getElementById('bucket');
+    bucketEl.innerHTML = P.bucketSvg();
+    P.popLoop(bucketEl, 380);
+
+    function mouth() {
+      var r = bucketEl.querySelector('.mouth').getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }
+
+    function ranked(b) {
+      var total = b.stationCount;
+      var graded = b.players.filter(function (r) { return r.graded > 0; })
+        .sort(function (a, c) { return c.total - a.total || a.name.localeCompare(c.name); });
+      var waiting = b.players.filter(function (r) { return r.graded === 0; })
+        .sort(function (a, c) { return a.name.localeCompare(c.name); });
+      var pos = 0, prev = null;
+      graded.forEach(function (r, i) {
+        if (r.total !== prev) { pos = i + 1; prev = r.total; }
+        r.pos = pos;
+        r.note = r.graded < total ? 'still grading (' + r.graded + ' of ' + total + ')' : '';
+      });
+      waiting.forEach(function (r) { r.pos = null; r.note = 'waiting to be graded'; });
+      return graded.concat(waiting);
+    }
+
+    function render(doReveal) {
+      revealTimers.forEach(clearTimeout); revealTimers = [];
+      var el = document.getElementById('rows');
+      if (!board.players.length) {
+        el.innerHTML = '<div class="msg"><h2>No players yet</h2>Scores pop out of the bucket once answers come in.</div>';
+        return;
+      }
+      el.innerHTML = ranked(board).map(function (r) {
+        var cls = r.pos == null ? ' waiting' : (r.pos <= 3 ? ' p' + r.pos : '');
+        return '<div class="rank' + cls + '" data-key="' + esc(r.key) + '" data-score="' + r.total + '">' +
+          '<div class="pos">' + (r.pos == null ? '&ndash;' : '#' + r.pos) + '</div>' +
+          '<div class="who"><span>' + esc(r.name) + '</span>' + (r.note ? '<small>' + r.note + '</small>' : '') + '</div>' +
+          '<div class="score">' + (r.pos == null ? '&ndash;' : r.total) + '</div></div>';
+      }).join('');
+      if (doReveal) reveal(); else popChanged();
+    }
+
+    // Each row bursts out of the bucket and lands in its spot. Last place first, winner last.
+    function reveal() {
+      var rows = Array.prototype.slice.call(document.querySelectorAll('.rank'));
+      rows.forEach(function (r) { lastScores[r.dataset.key] = r.dataset.score; });
+      if (P.REDUCED) return;
+      rows.forEach(function (r) { r.style.visibility = 'hidden'; });
+      var order = rows.slice().reverse();
+      var step = Math.max(140, Math.min(320, 3200 / order.length));
+      order.forEach(function (r, i) {
+        var isWinner = r.classList.contains('p1');
+        var delay = 300 + i * step + (isWinner ? 700 : 0);
+        revealTimers.push(setTimeout(function () {
+          var m = mouth();
+          var b = r.getBoundingClientRect();
+          var dx = m.x - (b.left + b.width / 2), dy = m.y - (b.top + b.height / 2);
+          var tilt = P.rand(-10, 10);
+          r.style.visibility = '';
+          P.burst(m.x, m.y, isWinner ? 22 : 6, isWinner ? 1.4 : 1);
+          r.animate([
+            { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.08) rotate(' + tilt * 2 + 'deg)', opacity: 0 },
+            { offset: .45, transform: 'translate(' + dx * .45 + 'px,' + (dy * .45 - 170) + 'px) scale(.65) rotate(' + tilt + 'deg)', opacity: 1 },
+            { offset: .8, transform: 'translate(0,-6px) scale(1.05) rotate(0deg)', opacity: 1 },
+            { transform: 'none', opacity: 1 }
+          ], { duration: isWinner ? 1200 : 900, easing: 'cubic-bezier(.2,.75,.3,1)' });
+          if (isWinner) {
+            revealTimers.push(setTimeout(function () {
+              r.classList.add('crowned');
+              var rb = r.getBoundingClientRect();
+              P.burst(rb.left + rb.width * .2, rb.top + 10, 10, .9);
+              P.burst(rb.right - rb.width * .2, rb.top + 10, 10, .9);
+            }, 1150));
+          }
+        }, delay));
+      });
+    }
+
+    // On auto-refresh, rows whose score changed get a little pop.
+    function popChanged() {
+      document.querySelectorAll('.rank').forEach(function (r) {
+        var k = r.dataset.key, sc = r.dataset.score;
+        if (lastScores[k] !== undefined && lastScores[k] !== sc && !P.REDUCED) {
+          r.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }, { transform: 'scale(1)' }], { duration: 500, easing: 'ease-out' });
+          var b = r.getBoundingClientRect();
+          P.burst(b.right - 40, b.top + b.height / 2, 5, .6);
+        } else if (lastScores[k] === undefined && !firstLoad && !P.REDUCED) {
+          P.burstFrom(r, 6, .7); // a new player just showed up
+        }
+        lastScores[k] = sc;
+      });
+    }
+
+    function load() {
+      API.get('board')
+        .then(function (b) {
+          board = b;
+          var reveal = firstLoad;
+          render(reveal);
+          firstLoad = false;
+        })
+        .catch(function (e) {
+          if (firstLoad) document.getElementById('rows').innerHTML = '<div class="msg"><h2>Can\'t reach the game</h2>' + esc(e.message) + '. Retrying...</div>';
+        });
+    }
+
+    document.getElementById('replay').onclick = function () { if (board) render(true); };
+    document.getElementById('full').onclick = function () {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+    };
+
+    load();
+    setInterval(load, 20000);
+  </script>
+</body>
+</html>

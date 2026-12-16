@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Grading - Popcorn Tasting Game</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    /* ---- Passcode gate ---- */
+    .gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    .gate-card {
+      width: 100%; max-width: 380px; text-align: center;
+      background: var(--paper); color: var(--ink); border-radius: 20px; padding: 28px 24px;
+      box-shadow: 0 8px 0 rgba(0,0,0,.25);
+    }
+    .gate-card .bucket { width: 110px; margin: 0 auto 6px; }
+    .gate-card .bucket svg { width: 100%; display: block; }
+    .gate-card h1 { margin: 4px 0 4px; font-size: 26px; font-weight: 900; }
+    .gate-card p { margin: 0 0 18px; color: var(--muted); }
+    .gate-card form { display: grid; gap: 12px; }
+    .gate-err { color: var(--red-dark); font-weight: 600; min-height: 1.2em; }
+
+    /* ---- Grading layout ---- */
+    .count { font-size: 13px; color: #ffe6e3; }
+    .grade { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 76px); }
+    .players { border-right: 1px solid var(--line); background: var(--paper); overflow-y: auto; }
+    .players h3 { margin: 18px 16px 8px; font: 700 12px Inter, sans-serif; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    .player {
+      display: block; width: 100%; text-align: left; border: 0; background: transparent;
+      padding: 12px 16px; border-left: 4px solid transparent; cursor: pointer; font: inherit; color: inherit;
+    }
+    .player:hover { background: #fbf8f2; }
+    .player.active { background: var(--butter-soft); border-left-color: var(--red); }
+    .player .row { display: flex; justify-content: space-between; gap: 8px; }
+    .player .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .player .pts { font-weight: 700; }
+    .bar { height: 5px; background: var(--gray-soft); border-radius: 3px; margin-top: 6px; overflow: hidden; }
+    .bar > span { display: block; height: 100%; background: var(--green); transition: width .3s; }
+    .player .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .tools { padding: 16px; border-top: 1px solid var(--line); margin-top: 8px; display: grid; gap: 8px; }
+    .tools h3 { margin: 0 0 2px !important; }
+    .tools .btn { width: 100%; text-align: left; }
+    .tools .danger { color: var(--red-dark); }
+    .tools .confirm { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+    .tools .confirm input { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+
+    .sheet { padding: 28px 32px 64px; max-width: 920px; }
+    .sheet-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 4px; }
+    .sheet-head h2 { margin: 0; font-size: 32px; font-weight: 900; }
+    .total { font: 800 20px "Roboto Slab", serif; color: #fff; background: var(--red); padding: 2px 12px; border-radius: 999px; }
+    .meta { color: var(--muted); font-size: 13px; }
+    .cat {
+      display: inline-block; margin: 28px 0 10px; padding: 4px 12px 4px 10px;
+      font: 700 12px Inter, sans-serif; text-transform: uppercase; letter-spacing: .1em;
+      color: #fff; background: var(--red-dark); border-radius: 4px 14px 14px 4px;
+    }
+    .item {
+      display: grid; grid-template-columns: 116px 1fr auto; gap: 16px; align-items: center;
+      background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
+      padding: 14px 16px; margin-bottom: 8px; transition: border-color .2s, background .2s;
+    }
+    .item.g2 { border-color: #a9d8b7; background: #f5fbf7; }
+    .item.g1 { border-color: #efd27a; background: #fffcf0; }
+    .item.g0 { border-color: #efc2bf; background: #fff7f6; }
+    .station { font: 800 17px "Roboto Slab", serif; }
+    .guess { font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
+    .guess.blank { color: var(--muted); font-style: italic; font-weight: 400; font-size: 15px; }
+    .answer { font-size: 13px; color: var(--muted); margin-top: 3px; }
+    .answer b { color: var(--ink); font-weight: 600; }
+    .answer .missing { color: var(--red-dark); font-weight: 600; }
+    .choices { display: flex; gap: 6px; }
+    .choice {
+      border: 1px solid var(--line); background: var(--paper); border-radius: 8px;
+      padding: 9px 12px; font: 600 13px Inter, sans-serif; cursor: pointer; color: var(--muted);
+      min-width: 80px; transition: transform .08s;
+    }
+    .choice:hover { border-color: var(--muted); color: var(--ink); }
+    .choice:active { transform: scale(.94); }
+    .choice.on.c2 { background: var(--green); border-color: var(--green); color: #fff; }
+    .choice.on.c1 { background: var(--butter); border-color: var(--butter); color: var(--ink); }
+    .choice.on.c0 { background: var(--red); border-color: var(--red); color: #fff; }
+    .next { margin-top: 24px; }
+    .empty { padding: 72px 32px; text-align: center; color: var(--muted); }
+    .empty h2 { color: var(--ink); }
+
+    @media (max-width: 860px) {
+      .grade { grid-template-columns: 1fr; }
+      .players { border-right: 0; border-bottom: 1px solid var(--line); max-height: 280px; }
+      .item { grid-template-columns: 1fr; }
+      .sheet { padding: 20px 16px 48px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <div class="toast" id="toast"></div>
+
+  <script src="js/api.js"></script>
+  <script src="js/popcorn.js"></script>
+  <script>
+    var P = window.Popcorn, esc = P.esc;
+    var PASS_KEY = 'popcorn-grader-pass';
+    var LABELS = { 2: 'Correct +2', 1: 'Close +1', 0: 'Wrong 0' };
+    var state = { pass: localStorage.getItem(PASS_KEY) || '', data: null, selected: null, confirmReset: false, busy: false };
+
+    function toast(msg) {
+      var t = document.getElementById('toast');
+      t.textContent = msg; t.style.display = 'block';
+      clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, 3500);
+    }
+    function scoreOf(p) {
+      var total = 0, graded = 0;
+      for (var k in p.grades) { total += p.grades[k]; graded++; }
+      return { total: total, graded: graded };
+    }
+
+    // ---------- Passcode ----------
+
+    function showGate(msg) {
+      document.body.className = 'theater-bg';
+      document.getElementById('root').innerHTML =
+        '<div class="gate"><div class="gate-card"><div class="bucket">' + P.bucketSvg() + '</div>' +
+        '<h1>Judge\'s table</h1><p>Enter the grader passcode.</p>' +
+        '<form id="gateForm"><input class="text-in" id="pass" type="password" autocomplete="current-password" placeholder="Passcode">' +
+        '<button class="big-btn" type="submit">Start grading</button>' +
+        '<div class="gate-err">' + esc(msg || '') + '</div></form></div></div>';
+      document.getElementById('pass').focus();
+    }
+
+    function load(first) {
+      return API.post({ action: 'data', pass: state.pass })
+        .then(function (d) {
+          state.data = d;
+          var keys = d.players.map(function (p) { return p.key; });
+          if (!state.selected || keys.indexOf(state.selected) < 0) state.selected = keys[0] || null;
+          render();
+        })
+        .catch(function (e) {
+          if (/passcode/i.test(e.message)) {
+            localStorage.removeItem(PASS_KEY); state.pass = '';
+            showGate(first ? '' : 'That passcode didn\'t work.');
+          } else if (first && !state.data) {
+            showGate('Could not reach the game: ' + e.message);
+          } else {
+            toast('Could not load: ' + e.message);
+          }
+        });
+    }
+
+    // ---------- Grading screen ----------
+
+    function render() {
+      document.body.className = '';
+      var d = state.data;
+      var n = d.players.length;
+      var header =
+        '<header class="topbar"><a class="brand" href="index.html"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#kernel"/></svg>' +
+        '<h1>Judge\'s Table</h1></a>' +
+        '<span class="count">' + n + (n === 1 ? ' player' : ' players') + '</span>' +
+        '<a class="hbtn" href="scoreboard.html" target="_blank" rel="noopener">Open scoreboard</a>' +
+        '<button class="hbtn solid" id="refresh">Refresh</button></header>';
+      document.getElementById('root').innerHTML = header + (n ? gradeHtml(d) : emptyHtml());
+    }
+
+    function toolsHtml() {
+      return '<div class="tools"><h3>Tools</h3>' +
+        '<button class="btn" id="seed"' + (state.busy ? ' disabled' : '') + '>Add 12 test players</button>' +
+        (state.confirmReset
+          ? '<div class="confirm">This deletes every player and grade. Type CLEAR to confirm.' +
+            '<input id="clearWord" autocomplete="off"><button class="btn danger" id="resetGo">Delete everything</button>' +
+            '<button class="btn" id="resetCancel">Cancel</button></div>'
+          : '<button class="btn danger" id="reset">Clear all players...</button>') +
+        '<button class="btn" id="logout">Lock this page</button></div>';
+    }
+
+    function emptyHtml() {
+      return '<div class="grade"><aside class="players"><h3>Players</h3>' +
+        '<div class="sub" style="padding:0 16px 8px;color:var(--muted)">No one yet.</div>' + toolsHtml() + '</aside>' +
+        '<section class="empty"><h2>No answers yet</h2><p>Once players submit, hit Refresh.</p></section></div>';
+    }
+
+    function gradeHtml(d) {
+      var total = d.stations.length;
+      var list = d.players.map(function (p) {
+        var s = scoreOf(p);
+        var time = p.submittedAt ? new Date(p.submittedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+        return '<button class="player' + (p.key === state.selected ? ' active' : '') + '" data-key="' + esc(p.key) + '">' +
+          '<div class="row"><span class="name">' + esc(p.name) + '</span><span class="pts">' + s.total + ' pts</span></div>' +
+          '<div class="bar"><span style="width:' + Math.round(s.graded / total * 100) + '%"></span></div>' +
+          '<div class="sub">' + s.graded + ' of ' + total + ' graded' + (time ? ' &middot; sent ' + time : '') + '</div></button>';
+      }).join('');
+
+      var p = d.players.filter(function (x) { return x.key === state.selected; })[0];
+      var s = scoreOf(p);
+      var rows = '', lastCat = null;
+      d.stations.forEach(function (st) {
+        if (st.category !== lastCat) { rows += '<div class="cat">' + esc(st.category) + '</div>'; lastCat = st.category; }
+        var g = p.grades[st.id];
+        var guess = p.answers[st.id];
+        rows += '<div class="item' + (g != null ? ' g' + g : '') + '">' +
+          '<div class="station">' + esc(st.title) + '</div>' +
+          '<div><div class="guess' + (guess ? '' : ' blank') + '">' + (guess ? esc(guess) : 'left blank') + '</div>' +
+          '<div class="answer">Answer: ' + (st.answer ? '<b>' + esc(st.answer) + '</b>' : '<span class="missing">not set in the Answer Key tab</span>') + '</div></div>' +
+          '<div class="choices">' + [2, 1, 0].map(function (v) {
+            return '<button class="choice c' + v + (g === v ? ' on' : '') + '" data-station="' + st.id + '" data-pts="' + v + '">' + LABELS[v] + '</button>';
+          }).join('') + '</div></div>';
+      });
+
+      var idx = d.players.indexOf(p);
+      var nextBtn = idx < d.players.length - 1
+        ? '<button class="btn next" id="next">Next player: ' + esc(d.players[idx + 1].name) + ' &rarr;</button>' : '';
+
+      return '<div class="grade"><aside class="players"><h3>Players</h3>' + list + toolsHtml() + '</aside>' +
+        '<section class="sheet"><div class="sheet-head"><h2>' + esc(p.name) + '</h2>' +
+        '<span class="total">' + s.total + ' pts</span><span class="meta">' + s.graded + ' of ' + total + ' graded</span></div>' +
+        rows + nextBtn + '</section></div>';
+    }
+
+    // ---------- Events ----------
+
+    document.addEventListener('submit', function (e) {
+      if (e.target.id !== 'gateForm') return;
+      e.preventDefault();
+      var v = document.getElementById('pass').value.trim();
+      if (!v) return;
+      state.pass = v;
+      localStorage.setItem(PASS_KEY, v);
+      e.target.querySelector('button').textContent = 'Checking...';
+      load(false);
+    });
+
+    function tool(action, okMsg) {
+      state.busy = true; render();
+      API.post({ action: action, pass: state.pass })
+        .then(function () { toast(okMsg); state.busy = false; state.confirmReset = false; return load(); })
+        .catch(function (e) { state.busy = false; render(); toast('Did not work: ' + e.message); });
+    }
+
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest('button');
+      if (!t) return;
+      if (t.id === 'refresh') { t.textContent = 'Loading...'; return load(); }
+      if (t.id === 'logout') { localStorage.removeItem(PASS_KEY); state.pass = ''; return showGate(); }
+      if (t.id === 'seed') return tool('seed', 'Added 12 test players');
+      if (t.id === 'reset') { state.confirmReset = true; render(); document.getElementById('clearWord').focus(); return; }
+      if (t.id === 'resetCancel') { state.confirmReset = false; return render(); }
+      if (t.id === 'resetGo') {
+        if (document.getElementById('clearWord').value.trim().toUpperCase() !== 'CLEAR') return toast('Type CLEAR to confirm');
+        return tool('reset', 'All players cleared');
+      }
+      if (t.classList.contains('player')) { state.selected = t.dataset.key; render(); window.scrollTo(0, 0); return; }
+      if (t.id === 'next') {
+        var ps = state.data.players, i = ps.map(function (p) { return p.key; }).indexOf(state.selected);
+        state.selected = ps[i + 1].key; render(); window.scrollTo(0, 0); return;
+      }
+      if (t.classList.contains('choice')) {
+        var p = state.data.players.filter(function (x) { return x.key === state.selected; })[0];
+        var sid = t.dataset.station, pts = Number(t.dataset.pts);
+        var before = p.grades[sid];
+        var next = before === pts ? null : pts; // tapping the same button again clears it
+        if (next === null) delete p.grades[sid]; else p.grades[sid] = next;
+        if (next === 2) P.burstFrom(t, 7, .55);
+        if (next === 1) P.burstFrom(t, 3, .45);
+        render();
+        API.post({ action: 'grade', pass: state.pass, key: p.key, name: p.name, stationId: sid, points: next })
+          .catch(function (err) {
+            if (before === undefined) delete p.grades[sid]; else p.grades[sid] = before;
+            render();
+            toast('Did not save: ' + err.message);
+          });
+      }
+    });
+
+    if (state.pass) {
+      document.getElementById('root').innerHTML = '<div class="empty">Loading...</div>';
+      load(true);
+    } else {
+      showGate();
+    }
+  </script>
+</body>
+</html>

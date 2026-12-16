@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Popcorn Tasting Game</title>
+  <meta name="theme-color" content="#c8322b">
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    body { background: var(--bg); min-height: 100vh; }
+
+    /* ---- Hero ---- */
+    .hero {
+      position: relative; text-align: center; color: #fff;
+      padding: 28px 20px 64px;
+      background:
+        radial-gradient(ellipse at 50% 110%, rgba(255,190,90,.28), transparent 60%),
+        linear-gradient(180deg, #d6372f, var(--red) 55%, #a8241e);
+      overflow: hidden;
+    }
+    .hero::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 12px;
+      background: repeating-linear-gradient(90deg, #fff 0 26px, var(--red-dark) 26px 52px);
+    }
+    .hero .bucket { width: 128px; margin: 0 auto 6px; filter: drop-shadow(0 12px 14px rgba(0,0,0,.3)); }
+    .hero .bucket svg { width: 100%; display: block; }
+    .hero h1 { margin: 6px 0 4px; font-size: 36px; font-weight: 900; line-height: 1.05; text-shadow: 0 3px 0 var(--red-dark); }
+    .hero p { margin: 0; font-size: 16px; color: #ffe6e3; }
+
+    main { max-width: 620px; margin: -36px auto 0; padding: 0 16px 140px; position: relative; z-index: 2; }
+
+    .card {
+      background: var(--paper); border-radius: 20px; padding: 24px 20px;
+      box-shadow: 0 10px 30px rgba(74,13,10,.12), 0 2px 0 var(--line);
+    }
+    .card h2 { margin: 0 0 6px; font-size: 26px; font-weight: 900; }
+    .card p { margin: 0 0 18px; color: var(--muted); font-size: 16px; line-height: 1.45; }
+    .stack { display: grid; gap: 14px; }
+
+    /* ---- Stations ---- */
+    .hello { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 4px 4px; }
+    .hello b { font: 900 22px "Roboto Slab", serif; }
+    .linkish { background: none; border: 0; color: var(--red-dark); font: 600 14px Inter, sans-serif; text-decoration: underline; cursor: pointer; padding: 4px; }
+
+    .cat {
+      display: flex; align-items: center; gap: 10px;
+      margin: 26px 4px 10px; font: 900 22px "Roboto Slab", serif; color: var(--red-dark);
+    }
+    .cat::after { content: ""; flex: 1; height: 3px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--red) 0 10px, transparent 10px 16px); opacity: .5; }
+
+    .station {
+      display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: center;
+      background: var(--paper); border-radius: 16px; padding: 14px;
+      border: 2px solid var(--line); margin-bottom: 10px;
+      transition: border-color .2s, background .2s;
+    }
+    .station.done { border-color: #efd27a; background: #fffdf5; }
+    /* Folded table-tent number, like the cards on the table */
+    .tent {
+      position: relative; height: 58px; border-radius: 8px;
+      background: #fff; border: 2px solid #d9cfbd;
+      display: flex; align-items: center; justify-content: center;
+      font: 900 30px "Roboto Slab", serif; color: var(--ink);
+      box-shadow: 0 4px 0 #e9e1d2;
+    }
+    .tent::before { content: ""; position: absolute; left: 6px; right: 6px; top: 7px; height: 2px; background: #eee6d8; }
+    .station.done .tent { border-color: var(--butter); }
+    .tent .pop {
+      position: absolute; right: -10px; top: -12px; width: 30px; height: 30px;
+      transform: scale(0); transition: transform .35s cubic-bezier(.3,1.8,.5,1);
+    }
+    .station.done .tent .pop { transform: scale(1); }
+    .station label { display: block; font: 700 13px Inter, sans-serif; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 6px; }
+    .station .text-in { padding: 12px 14px; font-size: 17px; }
+
+    /* ---- Bottom bar: kernels pop as you fill answers ---- */
+    .dock {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+      background: rgba(255,255,255,.96); backdrop-filter: blur(6px);
+      border-top: 1px solid var(--line);
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    }
+    .dock-in { max-width: 620px; margin: 0 auto; display: flex; align-items: center; gap: 14px; }
+    .meter { flex: 1; min-width: 0; }
+    .meter .lbl { font: 600 13px Inter, sans-serif; color: var(--muted); margin-bottom: 4px; }
+    .meter .lbl b { color: var(--ink); }
+    .kernels { display: flex; gap: 2px; flex-wrap: nowrap; overflow: hidden; }
+    .kernels svg { width: 22px; height: 22px; flex: 0 1 22px; min-width: 0; transition: transform .3s cubic-bezier(.3,1.8,.5,1); }
+    .kernels svg.on { transform: scale(1.15); }
+    .dock .big-btn { padding: 14px 18px; font-size: 17px; flex: none; white-space: nowrap; }
+
+    .note { margin-top: 12px; padding: 12px 14px; border-radius: 12px; font-size: 15px; line-height: 1.4; }
+    .note.warn { background: var(--butter-soft); border: 1px solid #efd27a; }
+    .note.err { background: #fde8e6; border: 1px solid #f0b8b3; color: #7a1712; }
+
+    /* ---- Done screen ---- */
+    .done-card { text-align: center; }
+    .done-card .bucket { width: 150px; margin: 0 auto 8px; }
+    .done-card .bucket svg { width: 100%; display: block; }
+    .done-card h2 { font-size: 30px; }
+
+    .loading { text-align: center; padding: 40px 0; color: var(--muted); }
+
+    @media (max-width: 420px) {
+      .hero h1 { font-size: 30px; }
+      .station { grid-template-columns: 54px 1fr; gap: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <div class="bucket" id="heroBucket"></div>
+    <h1>Popcorn Tasting Game</h1>
+    <p>Taste each popcorn. Guess the flavor.</p>
+  </div>
+  <main id="app"><div class="card loading">Getting the popcorn ready...</div></main>
+  <div id="dockSlot"></div>
+  <div class="toast" id="toast"></div>
+
+  <script src="js/api.js"></script>
+  <script src="js/popcorn.js"></script>
+  <script>
+    var P = window.Popcorn, esc = P.esc;
+    var DRAFT_KEY = 'popcorn-draft-v1';
+    var stations = [];
+    var draft = loadDraft();
+    var sending = false, confirmBlank = false, lastError = '';
+
+    document.getElementById('heroBucket').innerHTML = P.bucketSvg();
+
+    function newId() {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    }
+    function loadDraft() {
+      try { var d = JSON.parse(localStorage.getItem(DRAFT_KEY)); if (d && d.id) return d; } catch (e) {}
+      return { id: newId(), name: '', answers: {}, step: 'name' };
+    }
+    function saveDraft() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch (e) {} }
+    function toast(msg) {
+      var t = document.getElementById('toast');
+      t.textContent = msg; t.style.display = 'block';
+      clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, 3500);
+    }
+    function filledCount() {
+      return stations.filter(function (s) { return (draft.answers[s.id] || '').trim(); }).length;
+    }
+
+    // ---------- Screens ----------
+
+    function render() {
+      var app = document.getElementById('app');
+      var dock = document.getElementById('dockSlot');
+      dock.innerHTML = '';
+      if (draft.step === 'name') {
+        app.innerHTML =
+          '<div class="card"><h2>Hi! What\'s your name?</h2>' +
+          '<p>This is how you\'ll show up on the scoreboard.</p>' +
+          '<form class="stack" id="nameForm">' +
+          '<input class="text-in" id="name" maxlength="60" autocomplete="name" placeholder="First name and last initial" value="' + esc(draft.name) + '">' +
+          '<button class="big-btn" type="submit">Start tasting</button></form></div>';
+        var input = document.getElementById('name');
+        if (!draft.name) setTimeout(function () { input.focus(); }, 50);
+      } else if (draft.step === 'taste') {
+        renderTasting(app, dock);
+      } else {
+        app.innerHTML =
+          '<div class="card done-card"><div class="bucket" id="doneBucket">' + P.bucketSvg('YUM!') + '</div>' +
+          '<h2>Your guesses are in, ' + esc(draft.name) + '!</h2>' +
+          '<p>Hang tight while the judge grades. Watch the scoreboard to see where you land.</p>' +
+          '<div class="stack"><a class="big-btn butter" href="scoreboard.html" style="text-decoration:none">See the scoreboard</a>' +
+          '<button class="linkish" id="another">New player on this phone</button></div></div>';
+        setTimeout(function () {
+          var b = document.getElementById('doneBucket');
+          if (b) { P.burstFrom(b, 26, 1.3); }
+        }, 150);
+      }
+    }
+
+    function renderTasting(app, dock) {
+      var html = '<div class="hello"><span>Tasting as <b>' + esc(draft.name) + '</b></span>' +
+        '<button class="linkish" id="editName">Change name</button></div>';
+      var lastCat = null;
+      stations.forEach(function (s) {
+        if (s.category !== lastCat) { html += '<div class="cat">' + esc(s.category) + '</div>'; lastCat = s.category; }
+        var v = draft.answers[s.id] || '';
+        html += '<div class="station' + (v.trim() ? ' done' : '') + '" data-station="' + s.id + '">' +
+          '<div class="tent">' + s.number + '<svg class="pop" viewBox="0 0 40 40"><use href="#kernel"/></svg></div>' +
+          '<div><label for="in-' + s.id + '">' + esc(s.title) + '</label>' +
+          '<input class="text-in" id="in-' + s.id + '" data-id="' + s.id + '" maxlength="120" autocomplete="off" ' +
+          'placeholder="What flavor do you taste?" value="' + esc(v) + '"></div></div>';
+      });
+      if (lastError) html += '<div class="note err">' + esc(lastError) + '</div>';
+      app.innerHTML = html;
+
+      dock.innerHTML = '<div class="dock"><div class="dock-in"><div class="meter">' +
+        '<div class="lbl" id="meterLbl"></div><div class="kernels" id="kernels"></div></div>' +
+        '<button class="big-btn" id="submit">Submit</button></div>' +
+        '<div class="dock-in" id="blankNote"></div></div>';
+      updateMeter();
+    }
+
+    function updateMeter() {
+      var n = filledCount(), total = stations.length;
+      var lbl = document.getElementById('meterLbl');
+      if (!lbl) return;
+      lbl.innerHTML = '<b>' + n + ' of ' + total + '</b> guessed';
+      document.getElementById('kernels').innerHTML = stations.map(function (s) {
+        var on = (draft.answers[s.id] || '').trim();
+        return '<svg viewBox="0 0 40 40" class="' + (on ? 'on' : '') + '"><use href="#' + (on ? 'kernel' : 'seed') + '"/></svg>';
+      }).join('');
+      var btn = document.getElementById('submit');
+      btn.disabled = sending;
+      btn.textContent = sending ? 'Sending...' : (confirmBlank ? 'Submit anyway' : 'Submit');
+      var note = document.getElementById('blankNote');
+      note.innerHTML = confirmBlank
+        ? '<div class="note warn" style="flex:1">' + (total - n) + ' left blank. That\'s OK! Tap <b>Submit anyway</b>, or fill them in.</div>'
+        : '';
+    }
+
+    // ---------- Actions ----------
+
+    function submit() {
+      if (sending) return;
+      var n = filledCount();
+      if (n < stations.length && !confirmBlank) { confirmBlank = true; updateMeter(); return; }
+      sending = true; lastError = ''; updateMeter();
+      API.post({ action: 'submit', id: draft.id, name: draft.name, answers: draft.answers })
+        .then(function () {
+          draft.step = 'done'; saveDraft();
+          sending = false; confirmBlank = false;
+          window.scrollTo(0, 0); render();
+        })
+        .catch(function (e) {
+          sending = false;
+          lastError = 'That didn\'t send (' + e.message + '). Your answers are saved on this phone. Tap Submit to try again.';
+          render();
+          window.scrollTo(0, document.body.scrollHeight);
+        });
+    }
+
+    document.addEventListener('submit', function (e) {
+      if (e.target.id !== 'nameForm') return;
+      e.preventDefault();
+      var name = document.getElementById('name').value.replace(/\s+/g, ' ').trim();
+      if (!name) { toast('Type your name first'); return; }
+      draft.name = name; draft.step = 'taste'; saveDraft();
+      render(); window.scrollTo(0, 0);
+    });
+
+    document.addEventListener('input', function (e) {
+      var id = e.target.dataset && e.target.dataset.id;
+      if (!id) return;
+      var wasDone = (draft.answers[id] || '').trim() !== '';
+      draft.answers[id] = e.target.value;
+      var isDone = e.target.value.trim() !== '';
+      saveDraft();
+      if (wasDone !== isDone) {
+        var card = e.target.closest('.station');
+        card.classList.toggle('done', isDone);
+        if (isDone) P.burstFrom(card.querySelector('.tent'), 4, .45);
+        if (confirmBlank && filledCount() === stations.length) confirmBlank = false;
+        updateMeter();
+      }
+    });
+
+    // Enter key jumps to the next box instead of doing nothing.
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || !e.target.dataset || !e.target.dataset.id) return;
+      e.preventDefault();
+      var inputs = Array.prototype.slice.call(document.querySelectorAll('.station .text-in'));
+      var next = inputs[inputs.indexOf(e.target) + 1];
+      if (next) next.focus(); else e.target.blur();
+    });
+
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest('button');
+      if (!t) return;
+      if (t.id === 'submit') submit();
+      if (t.id === 'editName') { draft.step = 'name'; saveDraft(); render(); }
+      if (t.id === 'another') {
+        draft = { id: newId(), name: '', answers: {}, step: 'name' };
+        saveDraft(); render(); window.scrollTo(0, 0);
+      }
+    });
+
+    // ---------- Start ----------
+    API.get('stations')
+      .then(function (r) { stations = r.stations; render(); })
+      .catch(function (e) {
+        document.getElementById('app').innerHTML =
+          '<div class="card"><h2>Hmm, can\'t reach the game</h2><p>' + esc(e.message) +
+          '. Check your internet and reload the page.</p><button class="big-btn" onclick="location.reload()">Reload</button></div>';
+      });
+  </script>
+</body>
+</html>
